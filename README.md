@@ -7,7 +7,7 @@ Remove programas por completo (com quarentena restaurável e revisão de sobras)
 Grátis, em <b>português</b>, para Windows 10 e 11 (64 bits).</p>
 
 <p align="center">
-<a href="../../releases/latest"><b>⬇ Baixar o instalador</b></a> ·
+<a href="../../releases/latest/download/LimpaApp-Setup-1.0.0.exe"><b>⬇ Baixar o instalador</b></a> ·
 <a href="../../releases/latest">Todas as versões</a>
 </p>
 
