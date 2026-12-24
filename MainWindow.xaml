@@ -388,11 +388,18 @@
         <!-- ===== Rodape ===== -->
         <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="24,0">
             <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="FooterStats" Text="Carregando..." Foreground="{StaticResource Text2}" FontSize="12.5"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="FooterStats" Text="Carregando..." Foreground="{StaticResource Text2}" FontSize="12.5"/>
+                    </StackPanel>
+                    <TextBlock x:Name="FooterCredit" Text="Desenvolvido por Diego Vansavis com Inteligência Artificial · Drivers: Snappy Driver Installer (SDI), código aberto (GPLv3) — snappy-driver-installer.org" ToolTip="LimpaApp desenvolvido por Diego Vansavis com apoio de Inteligência Artificial. A aba Drivers usa o Snappy Driver Installer (SDI) e seus pacotes de drivers, projeto de código aberto sob a licença GPLv3 (snappy-driver-installer.org). Windows Update e pnputil são recursos do próprio Windows." Foreground="{StaticResource Text3}" FontSize="10.5" Margin="15,3,0,0" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-                <StackPanel x:Name="FooterAppsButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel x:Name="FooterAppsButtons" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Style="{StaticResource GhostButton}" Click="BtnQuarantine_Click" Padding="12,9">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -406,7 +413,7 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <StackPanel x:Name="FooterDrvButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                <StackPanel x:Name="FooterDrvButtons" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
                     <Button Style="{StaticResource SecondaryButton}" Click="BtnDrvExport_Click" Padding="14,9">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>

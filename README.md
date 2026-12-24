@@ -7,7 +7,7 @@ Remove programas por completo (com quarentena restaurável e revisão de sobras)
 Grátis, em <b>português, inglês e espanhol</b> (detecta o idioma do Windows), para Windows 10 e 11 (64 bits).</p>
 
 <p align="center">
-<a href="../../releases/latest/download/LimpaApp-Setup-1.1.0.exe"><b>⬇ Baixar o instalador</b></a> ·
+<a href="../../releases/latest/download/LimpaApp-Setup-1.1.4.exe"><b>⬇ Baixar o instalador</b></a> ·
 <a href="../../releases/latest">Todas as versões</a>
 </p>
 
@@ -26,6 +26,11 @@ O LimpaApp é um utilitário para Windows que reúne, em duas abas, o que normal
 - **Drivers** — verifica e instala drivers deste PC a partir de uma **biblioteca offline** (Snappy Driver Installer / SDI), do **Windows Update**, de uma pasta de INF ou faz backup dos drivers atuais.
 
 Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"**, o download do próprio SDI quando necessário e a verificação de atualização ao abrir.
+
+## Novidades da 1.1.4
+
+- **Créditos no rodapé** — o LimpaApp exibe no rodapé "Desenvolvido por Diego Vansavis com Inteligência Artificial" e o crédito ao Snappy Driver Installer (SDI), com detalhes no tooltip.
+- **Download da biblioteca de drivers melhorado (1.1.1 a 1.1.3)** — mostra a velocidade (ex.: `76,8 MB baixados · 2,69 MB/s`), retoma de onde parou ao escolher a mesma pasta (os pacotes parciais são mantidos), indica quando está conectando ao torrent do SDI, pode ser minimizado para a bandeja do sistema (o download continua em segundo plano e a janela volta sozinha ao terminar) e, ao cancelar, pergunta se a pasta criada deve ser excluída ou mantida. O botão **Minimizar para a bandeja** fica no próprio cartão de download.
 
 ## Novidades da 1.1.0
 
@@ -46,7 +51,7 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 
 ## Como usar
 
-1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.0.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
+1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.4.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
 2. No instalador, leia a página de **Informação** (o guia rápido) e siga em frente. Ao final, marque **"Abrir o LimpaApp agora"** se quiser abri-lo na hora.
 3. O LimpaApp abre pedindo administrador (UAC) — clique em **Sim**. Os atalhos do Menu Iniciar e da Área de Trabalho já fazem isso automaticamente.
 4. Use as abas **Programas** e **Drivers** no topo da janela.
@@ -91,7 +96,7 @@ Funciona **offline por padrão**: a biblioteca é uma pasta com o SDI (ex.: `E:\
 | **Instalar selecionados** | Instala os drivers marcados usando os pacotes da biblioteca, sem internet (extrai o INF do `.7z` e aplica com o `pnputil`). |
 | **Baixar da internet** | Procura e instala os drivers que faltam pelo Windows Update. Precisa de internet; o cache de download é apagado ao final. |
 | **Biblioteca offline** | Mostra a pasta em uso, quantidade de pacotes, tamanho e categorias (chipset, áudio, vídeo, rede, etc.). **Alterar pasta…** troca a biblioteca; **Abrir pasta** abre a pasta no Explorer. |
-| **Baixar biblioteca completa…** | Baixa todos os pacotes de drivers do SDI pelo torrent oficial (cerca de 50 GB; pode levar horas) para uma pasta que você escolher. Dá para cancelar — os pacotes parciais são apagados. Depois de pronta, dá para atualizar drivers de qualquer PC sem internet. |
+| **Baixar biblioteca completa…** | Baixa todos os pacotes de drivers do SDI pelo torrent oficial (cerca de 50 GB; pode levar horas) para uma pasta que você escolher. Mostra a velocidade, pode ser minimizado para a bandeja (continua em segundo plano) e, ao cancelar, pergunta se a pasta criada deve ser excluída ou mantida. Se o download parar, basta escolher a mesma pasta para retomar de onde parou. |
 | **Dispositivos deste PC** | Mostra quantos dispositivos o Windows encontrou e lista os que estão com problema. |
 | **Instalar drivers de uma pasta…** | Instala todas as INF de uma pasta (útil logo após formatar o PC). Ao terminar com êxito, a pasta usada é apagada. |
 | **Exportar drivers deste PC…** | Faz um backup dos drivers instalados no Windows (INF, SYS, CAT e DLL) para uma pasta escolhida, usando o `pnputil`, para reinstalar depois. |
@@ -132,7 +137,7 @@ Nada da biblioteca é modificado fora dos casos acima: o LimpaApp não altera o 
 O LimpaApp não tem assinatura digital paga, então o SmartScreen pode avisar na primeira execução. Clique em **Mais informações › Executar assim mesmo**. Você também pode conferir a integridade do instalador baixado:
 
 ```powershell
-Get-FileHash .\LimpaApp-Setup-1.1.0.exe -Algorithm SHA256
+Get-FileHash .\LimpaApp-Setup-1.1.4.exe -Algorithm SHA256
 ```
 
 ## Para desenvolvedores
@@ -198,6 +203,10 @@ O LimpaApp é **grátis e completo**, sem versão paga, sem função bloqueada e
 
 ## Licença e créditos
 
-Uso gratuito. Sem garantia — use por sua conta e risco.
+- **Desenvolvimento**: LimpaApp foi desenvolvido por **Diego Vansavis** com o apoio de **Inteligência Artificial**.
+- **Drivers — Snappy Driver Installer (SDI)**: a aba Drivers usa o [Snappy Driver Installer / SDI Origin](https://www.snappy-driver-installer.org), projeto de código aberto licenciado sob a **GPLv3**, e seus pacotes de drivers (driverpacks), mantidos pela comunidade do SDI/SamLab. Todo o mérito pela detecção, pelos índices e pelos pacotes de drivers é dos autores do SDI e dos mantenedores dos driverpacks; o LimpaApp apenas orquestra o SDI (escaneamento, instalação via `pnputil` e download dos pacotes pelo torrent oficial).
+- **Windows Update e pnputil**: "Baixar da internet" usa o Windows Update Agent e as instalações usam o `pnputil`, ambos recursos do próprio Windows.
+- **Ferramentas**: aplicativo em .NET 10 (WPF), executável único autocontido; instalador feito com [Inno Setup](https://jrsoftware.org/isinfo.php).
+- **Licença de uso**: gratuito. Sem garantia — use por sua conta e risco.
 
 Feito para técnicos e usuários domésticos que reinstalam, limpam e atualizam muitos PCs.
