@@ -7,7 +7,7 @@ Remove programas por completo (com quarentena restaurável e revisão de sobras)
 Grátis, em <b>português, inglês e espanhol</b> (detecta o idioma do Windows), para Windows 10 e 11 (64 bits).</p>
 
 <p align="center">
-<a href="../../releases/latest/download/LimpaApp-Setup-1.0.0.exe"><b>⬇ Baixar o instalador</b></a> ·
+<a href="../../releases/latest/download/LimpaApp-Setup-1.1.0.exe"><b>⬇ Baixar o instalador</b></a> ·
 <a href="../../releases/latest">Todas as versões</a>
 </p>
 
@@ -25,9 +25,14 @@ O LimpaApp é um utilitário para Windows que reúne, em duas abas, o que normal
 - **Programas** — lista todos os programas instalados, com busca, ordenação (Nome, Tamanho, Data de instalação), detalhes de cada um e duas formas de remoção: a normal (desinstalador oficial) e a **completa**, que ainda caça e remove as sobras.
 - **Drivers** — verifica e instala drivers deste PC a partir de uma **biblioteca offline** (Snappy Driver Installer / SDI), do **Windows Update**, de uma pasta de INF ou faz backup dos drivers atuais.
 
-Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"** e o download do próprio SDI quando necessário.
+Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"**, o download do próprio SDI quando necessário e a verificação de atualização ao abrir.
 
-## Novidades da 1.0.0
+## Novidades da 1.1.0
+
+- **Atualização automática** — ao abrir, o LimpaApp verifica no GitHub se existe uma versão mais nova; se existir, baixa o instalador, instala em silêncio e reabre sozinho já atualizado (precisa de internet).
+- **Três idiomas automáticos** — o programa e o instalador reconhecem o idioma do Windows: português (Brasil), inglês ou espanhol; outros idiomas usam o inglês. Guias rápidos traduzidos no instalador e no Menu Iniciar.
+
+## Recursos da 1.0.0
 
 - **Desinstalação completa em um clique** — ponto de restauração, encerramento de processos do programa, desinstalador oficial em modo silencioso e varredura de sobras (pastas, registro, serviços, tarefas agendadas, inicialização e temporários).
 - **Revisar sobras** — antes de apagar qualquer coisa, uma tela lista tudo o que foi encontrado; você marca o que quer remover. Nada é apagado sem a sua confirmação.
@@ -37,15 +42,15 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 - **Biblioteca completa para levar a qualquer PC** — "Baixar biblioteca completa…" baixa todos os pacotes do SDI pelo torrent oficial (~50 GB, pode levar horas, dá para cancelar) para uma pasta sua, útil para instalar drivers offline em outros PCs ou depois de formatar.
 - **Windows Update** — "Baixar da internet" consulta o Windows Update Agent e instala apenas os drivers que faltam, apagando o cache de download depois.
 - **Ferramentas de técnico** — instalar todas as INF de uma pasta (apaga a pasta ao concluir com êxito) e exportar os drivers deste PC com o `pnputil`.
-- **Três idiomas, automático** — o instalador e o programa reconhecem o idioma do Windows: português (Brasil), inglês ou espanhol; outros idiomas usam o inglês.
 - **Instalador com tutorial** — o instalador mostra o guia rápido como primeira página, instala o tutorial no Menu Iniciar e cria atalhos para abrir, ler o tutorial e desinstalar.
 
 ## Como usar
 
-1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.0.0.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
+1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.0.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
 2. No instalador, leia a página de **Informação** (o guia rápido) e siga em frente. Ao final, marque **"Abrir o LimpaApp agora"** se quiser abri-lo na hora.
 3. O LimpaApp abre pedindo administrador (UAC) — clique em **Sim**. Os atalhos do Menu Iniciar e da Área de Trabalho já fazem isso automaticamente.
 4. Use as abas **Programas** e **Drivers** no topo da janela.
+5. **Atualização automática**: sempre que o LimpaApp abre, ele verifica no GitHub se há versão mais nova e, se houver, baixa, instala e reabre sozinho já atualizado — não precisa reinstalar manualmente.
 
 O guia rápido também fica instalado em `C:\Program Files\LimpaApp\doc\TUTORIAL.txt` e no Menu Iniciar em **LimpaApp › Tutorial do LimpaApp**.
 
@@ -119,7 +124,7 @@ Nada da biblioteca é modificado fora dos casos acima: o LimpaApp não altera o 
 
 - Windows 10 (1809 ou mais recente) ou Windows 11, **64 bits**.
 - Conta de administrador (o programa pede elevação/UAC ao abrir).
-- Internet só nos recursos de download: "Baixar da internet", "Baixar biblioteca completa…" e o download do SDI quando necessário.
+- Internet só nos recursos de download: "Baixar da internet", "Baixar biblioteca completa…", o download do SDI quando necessário e a verificação de atualização automática.
 - Não precisa instalar o .NET: o executável é autocontido (single-file).
 
 ### "O Windows protegeu o computador"
@@ -127,7 +132,7 @@ Nada da biblioteca é modificado fora dos casos acima: o LimpaApp não altera o 
 O LimpaApp não tem assinatura digital paga, então o SmartScreen pode avisar na primeira execução. Clique em **Mais informações › Executar assim mesmo**. Você também pode conferir a integridade do instalador baixado:
 
 ```powershell
-Get-FileHash .\LimpaApp-Setup-1.0.0.exe -Algorithm SHA256
+Get-FileHash .\LimpaApp-Setup-1.1.0.exe -Algorithm SHA256
 ```
 
 ## Para desenvolvedores
@@ -141,6 +146,8 @@ LimpaApp/
   Models/                         AppInfo, DriverModels, LeftoverItem
   Services/
     Loc.cs / LocStrings.cs        detecção do idioma do Windows e traduções (PT, EN, ES)
+    UpdateService.cs              atualização automática: consulta a Release mais nova no GitHub,
+                                  baixa (confere SHA256), instala em silêncio e reabre o programa
     ProgramScanner.cs             lê os programas instalados do registro
     UninstallService.cs           executa o desinstalador oficial (normal ou silencioso)
     LeftoverScanner.cs            procura pastas, registro, serviços, tarefas, inicialização e temporários
@@ -173,7 +180,17 @@ Requer o .NET 10 SDK. O resultado fica em `LimpaApp/bin/Release/net10.0-windows/
 powershell -ExecutionPolicy Bypass -File LimpaApp/Installer/build-installer.ps1
 ```
 
-O script publica o aplicativo como executável único (`dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`), compila `Installer/LimpaApp.iss` com o `ISCC.exe` do Inno Setup 6 e copia o resultado (`LimpaApp-Setup-1.0.0.exe`) para a raiz do workspace. O Inno Setup pode estar instalado normalmente ou em `_build_tools\innosetup\ISCC.exe`.
+O script lê a versão de `<Version>` no `LimpaApp.csproj`, publica o aplicativo como executável único (`dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`), compila `Installer/LimpaApp.iss` com o `ISCC.exe` do Inno Setup 6 (passando a versão) e copia o resultado (`LimpaApp-Setup-x.y.z.exe`) para a raiz do workspace. O Inno Setup pode estar instalado normalmente ou em `_build_tools\innosetup\ISCC.exe`.
+
+### Publicar uma atualização
+
+O aplicativo instalado se atualiza sozinho ao abrir, com base na **Release mais recente** do GitHub (`diegovansavis/LimpaApp`):
+
+1. Aumente a versão em `LimpaApp/LimpaApp.csproj` (ex.: `1.1.0` → `1.2.0`).
+2. Rode `build-installer.ps1` — gera `LimpaApp-Setup-1.2.0.exe`.
+3. Crie uma Release no GitHub com a tag `v1.2.0` (mais nova que a anterior) e anexe `LimpaApp-Setup-1.2.0.exe` como asset (não pode ser draft nem pré-release).
+
+Ao abrir, o LimpaApp compara a própria versão com a tag da última Release; se houver uma mais nova, baixa o asset `LimpaApp-Setup-*.exe` (conferindo o SHA256 informado pelo GitHub), instala em silêncio e reabre já atualizado.
 
 ## Grátis e completo
 

@@ -1,5 +1,5 @@
-﻿LIMPAAPP 1.0.0 - GUIA RÁPIDO DO USUÁRIO
-=========================================
+﻿LIMPAAPP - GUIA RÁPIDO DO USUÁRIO
+=================================
 
 O que é o LimpaApp?
 -------------------
@@ -70,9 +70,12 @@ DICAS IMPORTANTES
 -----------------
 - O "Desinstalar e limpar tudo" mexe no sistema. Use o ponto de restauração e
   revise as sobras antes de confirmar a remoção.
-- O LimpaApp não envia nada para a internet, exceto nos recursos de download:
+- O LimpaApp não envia nada para a internet, exceto nas funções de download:
   "Baixar da internet", "Baixar biblioteca completa..." (e o download do
-  próprio SDI quando necessário).
+  próprio SDI quando necessário) e na verificação de atualização.
+- Atualização automática: ao abrir, o LimpaApp verifica no GitHub se existe
+  uma versão mais nova e, se existir, baixa, instala e reabre sozinho
+  (precisa de internet).
 - Registros e logs das operações ficam em C:\ProgramData\LimpaApp\logs.
 - Este guia também fica no Menu Iniciar em "LimpaApp > Tutorial do LimpaApp".
 - Para desinstalar o LimpaApp: Configurações > Aplicativos > Aplicativos

@@ -1,5 +1,7 @@
 ﻿#define MyAppName "LimpaApp"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.1.0"
+#endif
 #define MyAppPublisher "LimpaApp"
 #define MyAppExeName "LimpaApp.exe"
 
@@ -27,7 +29,7 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 ShowLanguageDialog=no
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} setup - quick guide included
 VersionInfoCopyright={#MyAppPublisher}

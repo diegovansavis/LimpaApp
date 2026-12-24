@@ -1,5 +1,5 @@
-﻿LIMPAAPP 1.0.0 - GUÍA RÁPIDA DEL USUARIO
-========================================
+﻿LIMPAAPP - GUÍA RÁPIDA DEL USUARIO
+==================================
 
 ¿Qué es LimpaApp?
 -----------------
@@ -78,7 +78,10 @@ CONSEJOS IMPORTANTES
   restauración y revisa los restos antes de confirmar la eliminación.
 - LimpaApp no envía nada a internet, excepto en las funciones de descarga:
   "Descargar de internet", "Descargar biblioteca completa..." (y la descarga
-  del propio SDI cuando sea necesario).
+  del propio SDI cuando sea necesario) y al comprobar actualizaciones.
+- Actualización automática: al abrirse, LimpaApp comprueba en GitHub si hay
+  una versión más nueva y, si la hay, la descarga, la instala y se reabre
+  solo (necesita internet).
 - Los registros y logs de las operaciones se guardan en
   C:\ProgramData\LimpaApp\logs.
 - Esta guía también está en el Menú Inicio en "LimpaApp > Tutorial de

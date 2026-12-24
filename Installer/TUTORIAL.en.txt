@@ -1,5 +1,5 @@
-﻿LIMPAAPP 1.0.0 - QUICK USER GUIDE
-=================================
+﻿LIMPAAPP - QUICK USER GUIDE
+===========================
 
 What is LimpaApp?
 -----------------
@@ -73,7 +73,10 @@ IMPORTANT TIPS
   and review the leftovers before confirming the removal.
 - LimpaApp sends nothing to the internet, except in the download features:
   "Download from the internet", "Download full library..." (and the
-  download of SDI itself when needed).
+  download of SDI itself when needed) and when checking for updates.
+- Automatic update: when it opens, LimpaApp checks GitHub for a newer
+  version and, if there is one, downloads, installs and reopens itself
+  (requires internet).
 - Operation records and logs are stored in C:\ProgramData\LimpaApp\logs.
 - This guide is also in the Start Menu under "LimpaApp > LimpaApp Tutorial".
 - To uninstall LimpaApp: Settings > Apps > Installed apps > LimpaApp >

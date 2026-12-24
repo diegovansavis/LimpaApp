@@ -20,7 +20,8 @@ public static class Logger
         {
             Directory.CreateDirectory(LogDir);
             _currentFile = Path.Combine(LogDir, $"limpaapp-{DateTime.Now:yyyyMMdd-HHmmss}-{tag}.log");
-            Log($"===== LimpaApp 1.0.0 | sessao '{tag}' | usuario={Environment.UserName} | admin={IsAdmin()} =====");
+            var v = typeof(Logger).Assembly.GetName().Version ?? new Version(0, 0, 0);
+            Log($"===== LimpaApp {v.Major}.{v.Minor}.{Math.Max(v.Build, 0)} | sessao '{tag}' | usuario={Environment.UserName} | admin={IsAdmin()} =====");
         }
         catch { }
     }

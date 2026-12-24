@@ -2,6 +2,11 @@
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Join-Path $here '..\LimpaApp.csproj'
 $pub  = Join-Path $here 'publish'
+[xml]$projXml = Get-Content $proj -Raw -Encoding UTF8
+$ver = ($projXml.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
+if (-not $ver) { throw 'Versao nao encontrada no csproj (<Version>)' }
+if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida no csproj: $ver (use X.Y.Z)" }
+Write-Host "Versao do LimpaApp: $ver"
 if (Test-Path $pub) { Remove-Item -Recurse -Force $pub }
 dotnet publish $proj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
@@ -16,9 +21,9 @@ $iscc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'ISCC.exe do Inno Setup nao encontrado. Instale o Inno Setup 6.' }
 
-& $iscc (Join-Path $here 'LimpaApp.iss')
+& $iscc "/DMyAppVersion=$ver" (Join-Path $here 'LimpaApp.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC falhou ($LASTEXITCODE)" }
 
-$setup = Join-Path $here 'Output\LimpaApp-Setup-1.0.0.exe'
-Copy-Item $setup (Join-Path $here '..\..\LimpaApp-Setup-1.0.0.exe') -Force
+$setup = Join-Path $here "Output\LimpaApp-Setup-$ver.exe"
+Copy-Item $setup (Join-Path $here "..\..\LimpaApp-Setup-$ver.exe") -Force
 Write-Host "Instalador gerado: $setup"

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private int _enrichGen;
     private bool _loading = true;
     private bool _busy;
+    private bool _updating;
     private DateTime _busyStart;
     private DispatcherTimer? _elapsed;
     private AppInfo? _currentApp;
@@ -43,14 +44,56 @@ public partial class MainWindow : Window
         LstApps.ItemsSource = _view;
         SourceInitialized += (_, _) => NativeMethods.ApplyWindowStyle(this);
         StateChanged += (_, _) => BtnMax.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
-        Loaded += async (_, _) => await InitAsync();
+        Loaded += (_, _) =>
+        {
+            _ = InitAsync();
+            _ = CheckForUpdatesAsync();
+        };
         _ = Task.Run(DriverService.CleanTempLeftovers);
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (BusyCard.Visibility == Visibility.Visible) { e.Cancel = true; return; }
+        if (BusyCard.Visibility == Visibility.Visible && !_updating) { e.Cancel = true; return; }
         base.OnClosing(e);
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            var upd = await UpdateService.CheckAsync();
+            if (upd == null || _busy) return;
+            Logger.Log($"atualizacao: {UpdateService.CurrentVersionText} -> {upd.Tag} ({upd.AssetName})");
+            _updating = true;
+            _busy = true;
+            ShowOverlay(BusyCard);
+            BusyTitle.Text = Loc.T("Atualizando o LimpaApp");
+            BusyNote.Text = Loc.T("O LimpaApp reinicia sozinho após a atualização. Não feche o programa.");
+            string ver = $"{upd.Version.Major}.{upd.Version.Minor}.{upd.Version.Build}";
+            SetBusyStatus(Loc.T("Verificando atualização..."));
+            StartElapsed();
+            var prog = new Progress<(long Done, long Total)>(p =>
+                SetBusyStatus(Loc.F("Baixando a atualização {0}… {1} de {2}", ver, Fmt.Bytes(p.Done), Fmt.Bytes(p.Total))));
+            string setup = await UpdateService.DownloadAsync(upd, prog);
+            SetBusyStatus(Loc.T("Instalando a atualização e reiniciando..."));
+            Logger.Log("atualizacao: instalador baixado " + setup);
+            await Task.Delay(400);
+            UpdateService.LaunchUpdater(setup);
+            Logger.Log("atualizacao: atualizador iniciado, encerrando");
+            await Task.Delay(500);
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            Logger.Log("atualizacao: " + ex.Message);
+            if (_updating)
+            {
+                _updating = false;
+                StopElapsed();
+                CloseOverlay();
+            }
+        }
     }
 
     // ================= Inicializacao / lista =================
