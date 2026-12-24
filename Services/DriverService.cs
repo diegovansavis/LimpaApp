@@ -1383,6 +1383,15 @@ public static class DriverService
         catch (Exception ex) { Logger.Log("limpeza download: " + ex.Message); }
     }
 
+    private static string FmtEta(long seconds)
+    {
+        if (seconds < 60) return $"{Math.Max(1, seconds)} s";
+        long m = (seconds + 30) / 60;
+        if (m < 60) return $"{m} min";
+        long h = m / 60, mm = m % 60;
+        return mm > 0 ? $"{h} h {mm} min" : $"{h} h";
+    }
+
     public static long PartialDownloadBytes(string folder)
     {
         try
@@ -1595,13 +1604,17 @@ public static class DriverService
                 }
                 long speedNow = downloaded > 0 ? (long)Math.Round(speed) : 0;
                 if (speedNow < 1024) speedNow = 0;
+                long remaining = Math.Max(0, FullLibraryBytes - downloaded);
+                string eta = remaining > 0 && speedNow > 0 ? FmtEta(remaining / speedNow) : "";
 
                 string status = downloaded <= 0 && updFiles == 0
                     ? Loc.T("Consultando a lista de pacotes de drivers no servidor do SDI...")
                     : downloaded <= 0
                         ? Loc.T("Aguardando dados dos pacotes de drivers...")
                         : speedNow > 0
-                            ? Loc.F("Baixando pacotes de drivers… {0} baixados · {1}/s", Fmt.Bytes(downloaded), Fmt.Bytes(speedNow))
+                            ? remaining > 0
+                                ? Loc.F("Baixando pacotes de drivers… {0} de ~{2} · {1}/s · faltam ~{3}", Fmt.Bytes(downloaded), Fmt.Bytes(speedNow), Fmt.Bytes(FullLibraryBytes), eta)
+                                : Loc.F("Baixando pacotes de drivers… {0} baixados · {1}/s · finalizando", Fmt.Bytes(downloaded), Fmt.Bytes(speedNow))
                             : downloaded <= initialBytes && initialBytes > 0
                                 ? Loc.F("Retomando download… {0} já baixados · conectando ao torrent do SDI (pode levar até 1 minuto)", Fmt.Bytes(downloaded))
                                 : downloaded <= initialBytes
