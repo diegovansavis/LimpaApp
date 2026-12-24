@@ -1,0 +1,605 @@
+<Window x:Class="LimpaApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="LimpaApp" Width="1160" Height="740" MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        Icon="Assets/app.ico" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+
+    <Grid Background="{StaticResource Bg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="60"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== Barra de titulo ===== -->
+        <Grid Grid.Row="0" Background="Transparent">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                <Border Width="24" Height="24" CornerRadius="7">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#10B981" Offset="0"/>
+                            <GradientStop Color="#4ADE80" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#052119" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="LimpaApp" FontWeight="Bold" FontSize="13.5" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                <Border Width="1" Height="14" Background="{StaticResource Border}" Margin="12,0,8,0" VerticalAlignment="Center"/>
+                <RadioButton x:Name="TabApps" Style="{StaticResource TitleTab}" GroupName="Tabs" IsChecked="True" Checked="Tab_Checked" VerticalAlignment="Center" ToolTip="Desinstalar programas, limpar sobras e temporários">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Programas" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="TabDrivers" Style="{StaticResource TitleTab}" GroupName="Tabs" Checked="Tab_Checked" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Verificar drives, instalar da biblioteca offline ou baixar da internet">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Drivers" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,8,0">
+                <Button x:Name="BtnMin" Style="{StaticResource TitleBarButton}" Content="&#xE921;" Click="BtnMin_Click" ToolTip="Minimizar"/>
+                <Button x:Name="BtnMax" Style="{StaticResource TitleBarButton}" Content="&#xE922;" Click="BtnMax_Click" ToolTip="Maximizar"/>
+                <Button x:Name="BtnClose" Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="BtnClose_Click" ToolTip="Fechar"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Conteudo: Programas ===== -->
+        <Grid x:Name="PageApps" Grid.Row="1" Margin="24,10,24,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Cabecalho -->
+            <Grid Grid.Row="0" Margin="2,0,2,14">
+                <StackPanel>
+                    <TextBlock Text="Seus programas" FontSize="26" FontWeight="Bold"/>
+                    <TextBlock x:Name="SubTitle" Text="Carregando programas instalados…" Foreground="{StaticResource Text2}" FontSize="13" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Border x:Name="SearchBox" Width="290" Height="40" CornerRadius="12" Background="{StaticResource Surface2}" BorderBrush="{StaticResource Border}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Grid>
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Text3}" Margin="13,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        <TextBox x:Name="TxtSearch" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Accent}" Margin="36,0,10,0" VerticalAlignment="Center" FontSize="13" TextChanged="TxtSearch_TextChanged" FocusVisualStyle="{x:Null}" KeyDown="TxtSearch_KeyDown"/>
+                        <TextBlock x:Name="SearchPlaceholder" Text="Buscar por nome ou fabricante..." Foreground="{StaticResource Text3}" FontSize="13" Margin="37,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Corpo -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Ordenacao -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="2,0,2,12">
+                    <TextBlock Text="Ordenar por" Foreground="{StaticResource Text3}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <RadioButton x:Name="RbName" Style="{StaticResource PillRadio}" Content="Nome" IsChecked="True" GroupName="Sort" Checked="Sort_Checked"/>
+                    <RadioButton x:Name="RbSize" Style="{StaticResource PillRadio}" Content="Tamanho" GroupName="Sort" Checked="Sort_Checked" Margin="4,0,0,0"/>
+                    <RadioButton x:Name="RbDate" Style="{StaticResource PillRadio}" Content="Data de instalação" GroupName="Sort" Checked="Sort_Checked" Margin="4,0,0,0"/>
+                </StackPanel>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="390"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Lista -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8,8,4,4">
+                        <Grid>
+                            <ListBox x:Name="LstApps" Style="{StaticResource AppsList}" SelectionChanged="LstApps_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Width="42" Height="42" VerticalAlignment="Center">
+                                                <Border x:Name="Tile" CornerRadius="11" Background="{Binding TileBrush}">
+                                                    <TextBlock Text="{Binding Initials}" Foreground="{Binding TileInk}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <Image Source="{Binding IconImage}" Width="34" Height="34" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            </Grid>
+                                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Text}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding MetaLine}" Foreground="{StaticResource Text2}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="72">
+                                                <TextBlock Text="{Binding SizeText}" Foreground="{StaticResource Text}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding InstallDateText}" Foreground="{StaticResource Text3}" FontSize="11.5" Margin="0,2,0,0" HorizontalAlignment="Right"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding HasIconImage}" Value="True">
+                                                <Setter TargetName="Tile" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="LstEmpty" Text="Carregando programas instalados…" Foreground="{StaticResource Text3}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Detalhes -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                        <Grid>
+                            <TextBlock x:Name="DetailEmpty" Text="Selecione um programa na lista para ver os detalhes e as opções de desinstalação." Foreground="{StaticResource Text3}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="34,0"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="DetailContent" Visibility="Collapsed" Margin="22,22,20,22">
+                                    <Grid Width="68" Height="68" HorizontalAlignment="Left">
+                                        <Border x:Name="DTile" CornerRadius="17">
+                                            <TextBlock x:Name="DInitials" FontWeight="Bold" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <Image x:Name="DIcon" Width="54" Height="54" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                                    </Grid>
+                                    <TextBlock x:Name="DName" FontSize="18" FontWeight="Bold" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                                    <TextBlock x:Name="DMeta" Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Background="{StaticResource Surface2}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="9,4" HorizontalAlignment="Left" Margin="0,10,0,0">
+                                        <TextBlock x:Name="DScope" FontSize="11.5" Foreground="{StaticResource Text2}"/>
+                                    </Border>
+
+                                    <Border Height="1" Background="{StaticResource BorderSoft}" Margin="0,16,0,14"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="88"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Versão" Foreground="{StaticResource Text3}" FontSize="12" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" x:Name="DVersion" FontSize="12.5" Margin="0,0,0,8" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Tamanho" Foreground="{StaticResource Text3}" FontSize="12" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" x:Name="DSize" FontSize="12.5" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Instalado em" Foreground="{StaticResource Text3}" FontSize="12" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DDate" FontSize="12.5" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Local" Foreground="{StaticResource Text3}" FontSize="12" Margin="0,0,0,8"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" x:Name="DLocation" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Text2}"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Registro" Foreground="{StaticResource Text3}" FontSize="12"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" x:Name="DRegistry" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource Text3}"/>
+                                    </Grid>
+
+                                    <Border Height="1" Background="{StaticResource BorderSoft}" Margin="0,16,0,16"/>
+
+                                    <Button x:Name="BtnDeep" Style="{StaticResource PrimaryButton}" Click="BtnDeep_Click" HorizontalAlignment="Stretch" Padding="14,12">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                            <TextBlock Text="Desinstalar e limpar tudo" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnSimple" Style="{StaticResource SecondaryButton}" Content="Desinstalar normalmente" Click="BtnSimple_Click" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
+                                    <TextBlock x:Name="BtnNoUninstall" Visibility="Collapsed" Foreground="{StaticResource Warn}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" Text="Este programa não informou um desinstalador ao Windows. Use 'Desinstalar e limpar tudo' para remover apenas as sobras dele."/>
+                                    <Button x:Name="BtnOpenFolder" Style="{StaticResource LinkButton}" Content="Abrir pasta de instalação" Click="BtnOpenFolder_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                                    <TextBlock Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,12,0,0" Text="A limpeza profunda encerra processos relacionados, executa o desinstalador oficial, procura sobras (arquivos, registro, serviços, tarefas e temporários) para você revisar e move tudo para uma quarentena restaurável."/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- ===== Conteudo: Drivers ===== -->
+        <Grid x:Name="PageDrivers" Grid.Row="1" Margin="24,10,24,0" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Cabecalho -->
+            <Grid Grid.Row="0" Margin="2,0,2,14">
+                <StackPanel Margin="0,0,395,0">
+                    <TextBlock Text="Drivers e dispositivos" FontSize="26" FontWeight="Bold"/>
+                    <TextBlock x:Name="DrvSubTitle" Text="Procurando a biblioteca de drivers offline…" Foreground="{StaticResource Text2}" FontSize="13" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnDrvOnline" Style="{StaticResource SecondaryButton}" Click="BtnDrvOnline_Click" Padding="14,10" ToolTip="Procura no Windows Update (Microsoft) os drivers que faltam e baixa somente eles">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Baixar da internet" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnDrvScan" Style="{StaticResource PrimaryButton}" Click="BtnDrvScan_Click" IsEnabled="False" Padding="16,10" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Verificar drivers" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Corpo -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="390"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Lista de atualizacoes / ausentes -->
+                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="22,18,22,10">
+                            <StackPanel Margin="0,0,150,0">
+                                <TextBlock Text="Atualizações e drivers ausentes" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="DrvScanInfo" Text="Clique em Verificar drivers para analisar este computador com a biblioteca offline." Foreground="{StaticResource Text3}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel x:Name="DrvSelLinks" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">
+                                <Button Style="{StaticResource LinkButton}" Content="Marcar todos" Click="BtnDrvAll_Click"/>
+                                <Button Style="{StaticResource LinkButton}" Content="Desmarcar" Click="BtnDrvNone_Click" Margin="10,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,6,2">
+                                <ItemsControl x:Name="DrvList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#10141B" BorderBrush="#1E2532" BorderThickness="1" CornerRadius="13" Padding="14,12" Margin="6,0,6,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox Style="{StaticResource CheckStyle}" IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}"/>
+                                                            <Border Grid.Column="1" Background="{Binding KindBrush}" CornerRadius="7" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="{Binding ReasonText}">
+                                                                <TextBlock Text="{Binding Kind}" Foreground="{Binding KindInk}" FontSize="11" FontWeight="SemiBold"/>
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding DetailLine}" Foreground="{StaticResource Text2}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding DetailLine}"/>
+                                                        <Grid Margin="0,4,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding ClassLine}" Foreground="{StaticResource Text3}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding ClassLine}"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding VersionLine}" Foreground="{StaticResource Accent}" FontSize="12" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock x:Name="DrvListEmpty" Text="Clique em “Verificar drivers” para analisar os drivers deste computador usando a biblioteca offline.&#x0a;&#x0a;Nada é baixado da internet: os pacotes já estão na sua biblioteca." Foreground="{StaticResource Text3}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="44,0" LineHeight="20"/>
+                        </Grid>
+
+                        <Border Grid.Row="2" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="22,14,20,16">
+                            <Grid>
+                                <TextBlock x:Name="DrvSelInfo" Foreground="{StaticResource Text2}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,190,0"/>
+                                <Button x:Name="BtnDrvInstall" Style="{StaticResource PrimaryButton}" Content="Instalar selecionados" HorizontalAlignment="Right" Click="BtnDrvInstall_Click" IsEnabled="False"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Coluna lateral -->
+                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,4,4">
+                        <!-- Biblioteca -->
+                        <Border Style="{StaticResource Card}" Padding="20,18">
+                            <StackPanel>
+                                <TextBlock Text="Biblioteca offline" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="DrvLibInfo" Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" Text="Procurando a biblioteca de pacotes de drivers…"/>
+                                <TextBlock x:Name="DrvLibPath" Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <WrapPanel x:Name="DrvCats" Margin="0,10,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource LinkButton}" Content="Alterar pasta…" Click="BtnDrvPick_Click"/>
+                                    <Button Style="{StaticResource LinkButton}" Content="Abrir pasta" Click="BtnDrvOpenLib_Click" Margin="14,0,0,0"/>
+                                </StackPanel>
+                                <Button x:Name="BtnDrvDownloadAll" Style="{StaticResource SecondaryButton}" Click="BtnDrvDownloadAll_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0" ToolTip="Baixa todos os pacotes de drivers do SDI (cerca de 50 GB) pelo torrent oficial e guarda na pasta escolhida para instalar sem internet depois.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                        <TextBlock Text="Baixar biblioteca completa…" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0" Text="Baixa todos os pacotes de drivers do SDI (cerca de 50 GB) para uma pasta sua, para instalar drivers offline em outros PCs ou depois de formatar. Pode levar horas."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Dispositivos -->
+                        <Border Style="{StaticResource Card}" Padding="20,18" Margin="0,14,0,0">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="Dispositivos deste PC" FontSize="15" FontWeight="SemiBold"/>
+                                    <Button Style="{StaticResource LinkButton}" Content="Atualizar" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BtnDrvDevRefresh_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="DrvDevInfo" Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" Text="Verificando dispositivos…"/>
+                                <ItemsControl x:Name="DrvProblems" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#10151D" CornerRadius="10" Padding="11,8" Margin="0,0,0,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                    <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource Warn}" FontSize="11.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding MetaLine}" Foreground="{StaticResource Text3}" FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding IdLine}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="DrvDevOk" Visibility="Collapsed" Foreground="{StaticResource Accent}" FontSize="12.5" TextWrapping="Wrap" Margin="0,8,0,0" Text="Nenhum dispositivo com problema encontrado."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Ferramentas -->
+                        <Border Style="{StaticResource Card}" Padding="20,18" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Ferramentas" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" Text="Instale todos os drivers de uma pasta (útil logo após formatar) ou faça backup dos drivers atuais deste PC."/>
+                                <Button x:Name="BtnDrvFromFolder" Style="{StaticResource SecondaryButton}" Click="BtnDrvFromFolder_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                        <TextBlock Text="Instalar drivers de uma pasta…" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnDrvExport" Style="{StaticResource SecondaryButton}" Click="BtnDrvExport_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                        <TextBlock Text="Exportar drivers deste PC…" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" Text="A instalação por pasta adiciona e instala todas as INF encontradas (o Windows escolhe as compatíveis) e, ao terminar com êxito, apaga a pasta usada. O backup usa o pnputil para exportar os pacotes instalados no Windows (INF, SYS, CAT e DLL)."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- ===== Rodape ===== -->
+        <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="24,0">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="FooterStats" Text="Carregando..." Foreground="{StaticResource Text2}" FontSize="12.5"/>
+                </StackPanel>
+                <StackPanel x:Name="FooterAppsButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GhostButton}" Click="BtnQuarantine_Click" Padding="12,9">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Abrir quarentena" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Click="BtnTemp_Click" Padding="14,9" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Limpar temporários e Lixeira" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel x:Name="FooterDrvButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button Style="{StaticResource SecondaryButton}" Click="BtnDrvExport_Click" Padding="14,9">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Exportar drivers deste PC" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== Overlays ===== -->
+        <Grid x:Name="OverlayRoot" Grid.RowSpan="3" Visibility="Collapsed" Background="#C40A0D12">
+            <Grid>
+
+                <!-- Ocupado -->
+                <Border x:Name="BusyCard" Style="{StaticResource Card}" Width="560" Padding="34,32" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
+                    <StackPanel>
+                        <Grid Width="48" Height="48" HorizontalAlignment="Center">
+                            <Ellipse Stroke="#243045" StrokeThickness="4"/>
+                            <Path Data="M 24 4 A 20 20 0 0 1 44 24" Stroke="{StaticResource Accent}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                <Path.RenderTransform>
+                                    <RotateTransform Angle="0" CenterX="24" CenterY="24"/>
+                                </Path.RenderTransform>
+                                <Path.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:0.9"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Path.Triggers>
+                            </Path>
+                        </Grid>
+                        <TextBlock x:Name="BusyTitle" FontSize="18" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0"/>
+                        <TextBlock x:Name="BusyStatus" Foreground="{StaticResource Text2}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="BusyElapsed" Foreground="{StaticResource Text3}" FontSize="11.5" TextAlignment="Center" Margin="0,8,0,0"/>
+                        <Border Background="#10151D" CornerRadius="12" Padding="14,10" Margin="0,18,0,0">
+                            <TextBlock x:Name="BusyNote" Text="Não feche o LimpaApp enquanto o desinstalador do programa estiver em execução. A limpeza usa quarentena: arquivos e registro removidos podem ser restaurados." Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </Border>
+                        <Button x:Name="BtnBusyCancel" Style="{StaticResource GhostButton}" Content="Cancelar" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,18,0,0" Click="BtnBusyCancel_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Revisao de sobras -->
+                <Border x:Name="ReviewCard" Style="{StaticResource Card}" Width="820" Height="660" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="26,24,26,0">
+                            <TextBlock x:Name="ReviewTitle" FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" Text="Marque o que deseja remover. Pastas e arquivos vão para a quarentena (podem ser restaurados) e chaves de registro são exportadas antes de serem excluídas."/>
+                        </StackPanel>
+                        <Grid Grid.Row="1" Margin="26,14,26,10">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource LinkButton}" Content="Selecionar tudo" Click="BtnReviewAll_Click"/>
+                                <Button Style="{StaticResource LinkButton}" Content="Limpar seleção" Click="BtnReviewNone_Click" Margin="14,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ReviewSummary" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12.5"/>
+                        </Grid>
+                        <Border Grid.Row="2" Margin="20,0,20,0" Background="#10141B" CornerRadius="14" BorderBrush="#1E2532" BorderThickness="1" Padding="4,2,4,6">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="ReviewList">
+                                    <ItemsControl.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="12,14,6,4">
+                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" FontSize="12"/>
+                                                        <TextBlock Text="{Binding ItemCount, StringFormat='({0})'}" Foreground="{StaticResource Text3}" FontSize="12" Margin="6,0,0,0"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ItemsControl.GroupStyle>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="10,6,10,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Style="{StaticResource CheckStyle}" IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Display}" Foreground="{StaticResource Text}" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display}"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding SizeText}" Foreground="{StaticResource Text2}" FontSize="11.5" Margin="14,0,0,0"/>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,10,0"/>
+                                                    <TextBlock Text="{Binding Warning}" Foreground="{StaticResource Warn}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,10,0" Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                        <Border Grid.Row="3" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="26,16,26,18">
+                            <Grid>
+                                <TextBlock x:Name="ReviewFooterInfo" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12.5"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource GhostButton}" Content="Cancelar" Click="BtnReviewCancel_Click" Padding="14,10"/>
+                                    <Button x:Name="BtnReviewApply" Style="{StaticResource PrimaryButton}" Content="Remover selecionados" Click="BtnReviewApply_Click" Margin="10,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Concluido -->
+                <Border x:Name="DoneCard" Style="{StaticResource Card}" Width="580" Padding="34,32" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
+                    <StackPanel>
+                        <Border Width="68" Height="68" CornerRadius="34" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="DoneTitle" Text="Tudo limpo!" FontSize="21" FontWeight="Bold" TextAlignment="Center" Margin="0,18,0,0"/>
+                        <TextBlock x:Name="DoneSubtitle" Foreground="{StaticResource Text2}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <Border x:Name="DoneStatsPanel" Background="#10151D" CornerRadius="14" Padding="10,16" Margin="0,20,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock x:Name="DoneRemoved" Text="0" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="DoneLbl1" Text="itens removidos" Foreground="{StaticResource Text3}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" x:Name="DoneCol2">
+                                    <TextBlock x:Name="DoneFreed" Text="0 B" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="DoneLbl2" Text="espaço liberado" Foreground="{StaticResource Text3}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" x:Name="DoneCol3">
+                                    <TextBlock x:Name="DoneFailed" Text="0" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Warn}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="DoneLbl3" Text="não removidos" Foreground="{StaticResource Text3}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="DoneQuarantine" Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                            <Button x:Name="BtnDoneOk" Style="{StaticResource PrimaryButton}" Content="Concluir" MinWidth="140" Click="BtnDoneOk_Click"/>
+                            <Button x:Name="BtnDoneOpenQ" Style="{StaticResource SecondaryButton}" Content="Abrir quarentena" Margin="10,0,0,0" Click="BtnDoneOpenQ_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Temporarios -->
+                <Border x:Name="TempCard" Style="{StaticResource Card}" Width="580" Padding="32,30" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="38" Height="38" CornerRadius="11" Background="{StaticResource AccentSoft}">
+                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="Limpar temporários e Lixeira" FontSize="19" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TempStatus" Foreground="{StaticResource Text2}" FontSize="13" TextWrapping="Wrap" Margin="0,16,0,0" Text="Analisando arquivos temporários e Lixeira..."/>
+                        <Border x:Name="TempSummaryBox" Visibility="Collapsed" Background="#10151D" CornerRadius="12" Padding="16,13" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="TempSummaryLeft" FontSize="12.5" Foreground="{StaticResource Text}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="TempSummaryRight" Grid.Column="1" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="TempBinBox" Visibility="Collapsed" Background="#10151D" CornerRadius="12" Padding="16,10" Margin="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="ChkBin" Style="{StaticResource CheckStyle}" Content="Esvaziar também a Lixeira" FontSize="12.5" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TempBinInfo" Grid.Column="1" FontSize="12.5" Foreground="{StaticResource Text2}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" Margin="0,14,0,0" Text="Pastas verificadas: %TEMP% do usuário e C:\Windows\Temp. A Lixeira só é esvaziada se a caixa estiver marcada — os itens dela são apagados em definitivo. Arquivos em uso por programas abertos são ignorados automaticamente; arquivos pessoais não são tocados."/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                            <Button x:Name="BtnTempCancel" Style="{StaticResource GhostButton}" Content="Cancelar" Padding="14,10" Click="BtnTempCancel_Click"/>
+                            <Button x:Name="BtnTempClean" Style="{StaticResource PrimaryButton}" Content="Limpar agora" Click="BtnTempClean_Click" Margin="10,0,0,0" IsEnabled="False"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,80 @@
+﻿LIMPAAPP 1.0.0 - GUIA RÁPIDO DO USUÁRIO
+=========================================
+
+O que é o LimpaApp?
+-------------------
+O LimpaApp é um utilitário para Windows que ajuda a remover programas por
+completo, limpar arquivos temporários e gerenciar os drivers do computador.
+Ao abrir, ele pede permissão de administrador (UAC), porque precisa remover
+arquivos, chaves de registro, serviços e instalar drivers.
+
+O programa tem duas abas no topo: "Programas" e "Drivers".
+
+
+ABA PROGRAMAS
+-------------
+Lista todos os programas instalados. Use a busca, a ordenação (Nome, Tamanho,
+Data de instalação) e clique em um programa para ver os detalhes: fabricante,
+versão, local, chaves de registro e o botão "Abrir pasta de instalação".
+
+- "Desinstalar normalmente": abre o desinstalador do próprio programa, como
+  no Painel de Controle. Indicado para uma remoção comum.
+
+- "Desinstalar e limpar tudo": remove o programa por completo.
+  1. Cria um ponto de restauração do Windows (pode demorar um pouco).
+  2. Encerra processos relacionados ao programa.
+  3. Executa o desinstalador oficial em modo silencioso.
+  4. Procura sobras: pastas, chaves de registro, serviços, tarefas agendadas e
+     arquivos temporários.
+  5. Abre a tela "Revisar sobras": você escolhe o que remover. Nada é apagado
+     sem a sua confirmação.
+  6. Os arquivos removidos vão para a quarentena em
+     C:\ProgramData\LimpaApp\Quarantine (use "Abrir quarentena" para ver) e
+     registro, serviços e tarefas são exportados antes de serem excluídos.
+
+- "Limpar temporários e Lixeira": mostra quanto espaço será liberado antes de
+  remover. Você escolhe se quer esvaziar também a Lixeira.
+
+
+ABA DRIVERS
+-----------
+- "Biblioteca offline": mostra os pacotes de drivers guardados em uma pasta com
+  o SDI (Snappy Driver Installer). "Alterar pasta..." troca a biblioteca usada;
+  "Abrir pasta" abre essa pasta no Explorer.
+
+- "Verificar drivers": compara os dispositivos deste computador com a
+  biblioteca offline e lista os drivers que podem ser atualizados.
+  Nada é baixado da internet nessa etapa.
+
+- "Instalar selecionados": instala os drivers marcados usando os pacotes da
+  biblioteca, sem internet. Os pacotes .7z usados só são apagados quando a
+  biblioteca foi baixada pelo LimpaApp; em bibliotecas próprias eles ficam
+  guardados para uso offline.
+
+- "Baixar da internet": procura e instala os drivers que faltam pelo Windows
+  Update. Precisa de internet.
+
+- "Baixar biblioteca completa...": baixa todos os pacotes de drivers do SDI
+  pelo torrent oficial (cerca de 50 GB; pode levar horas) para uma pasta que
+  você escolher. Depois dessa pasta pronta, dá para atualizar drivers de
+  qualquer PC sem internet. Dá para cancelar: os pacotes parciais são apagados.
+
+- "Instalar drivers de uma pasta...": instala todas as INF de uma pasta (útil
+  logo após formatar o PC). Ao terminar com êxito, a pasta usada é apagada.
+
+- "Exportar drivers deste PC...": faz um backup dos drivers instalados no
+  Windows para uma pasta escolhida (usa o pnputil), para reinstalar depois.
+
+
+DICAS IMPORTANTES
+-----------------
+- O "Desinstalar e limpar tudo" mexe no sistema. Use o ponto de restauração e
+  revise as sobras antes de confirmar a remoção.
+- O LimpaApp não envia nada para a internet, exceto nos recursos de download:
+  "Baixar da internet", "Baixar biblioteca completa..." (e o download do
+  próprio SDI quando necessário).
+- Registros e logs das operações ficam em C:\ProgramData\LimpaApp\logs.
+- Este guia também fica no Menu Iniciar em "LimpaApp > Tutorial do LimpaApp".
+- Para desinstalar o LimpaApp: Configurações > Aplicativos > Aplicativos
+  instalados > LimpaApp > Desinstalar, ou o atalho no Menu Iniciar.
+  A desinstalação do LimpaApp não apaga a quarentena nem os logs.
