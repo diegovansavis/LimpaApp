@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using LimpaApp.Services;
 using Microsoft.Win32;
 
 namespace LimpaApp.Models;
@@ -46,8 +47,8 @@ public class AppInfo : INotifyPropertyChanged
     {
         get
         {
-            if (Hive == RegistryHive.CurrentUser) return "Somente este usuário";
-            return View == RegistryView.Registry32 ? "Todos os usuários · 32 bits" : "Todos os usuários";
+            if (Hive == RegistryHive.CurrentUser) return Loc.T("Somente este usuário");
+            return View == RegistryView.Registry32 ? Loc.T("Todos os usuários · 32 bits") : Loc.T("Todos os usuários");
         }
     }
 
@@ -142,12 +143,20 @@ public class AppInfo : INotifyPropertyChanged
 
 public static class Fmt
 {
+    private static readonly System.Globalization.CultureInfo Culture = Loc.Lang switch
+    {
+        "pt" => System.Globalization.CultureInfo.GetCultureInfo("pt-BR"),
+        "es" => System.Globalization.CultureInfo.GetCultureInfo("es-ES"),
+        _ => System.Globalization.CultureInfo.GetCultureInfo("en-US")
+    };
+
     public static string Bytes(long b)
     {
         if (b <= 0) return "0 B";
         string[] u = { "B", "KB", "MB", "GB", "TB" };
         double v = b; int i = 0;
         while (v >= 1024 && i < u.Length - 1) { v /= 1024; i++; }
-        return i == 0 ? $"{v:0} {u[i]}" : (v >= 100 ? $"{v:0} {u[i]}" : v >= 10 ? $"{v:0.0} {u[i]}" : $"{v:0.00} {u[i]}");
+        string n = i == 0 || v >= 100 ? v.ToString("0", Culture) : v >= 10 ? v.ToString("0.0", Culture) : v.ToString("0.00", Culture);
+        return $"{n} {u[i]}";
     }
 }

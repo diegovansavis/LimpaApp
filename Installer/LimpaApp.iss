@@ -26,28 +26,59 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-InfoBeforeFile=TUTORIAL.txt
+ShowLanguageDialog=no
 VersionInfoVersion=1.0.0.0
 VersionInfoProductName={#MyAppName}
-VersionInfoDescription=Instalador do {#MyAppName} - guia rápido incluso
+VersionInfoDescription={#MyAppName} setup - quick guide included
 VersionInfoCopyright={#MyAppPublisher}
 
+; English is listed first so it is the fallback for unsupported Windows languages.
 [Languages]
-Name: "brazilian"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "TUTORIAL.en.txt"
+Name: "brazilian"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"; InfoBeforeFile: "TUTORIAL.txt"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"; InfoBeforeFile: "TUTORIAL.es.txt"
+
+[CustomMessages]
+english.DesktopIcon=Create a desktop shortcut
+english.ShortcutsGroup=Shortcuts:
+english.AppComment=Uninstall programs, clean up and manage drivers
+english.TutorialName={#MyAppName} tutorial
+english.TutorialComment=LimpaApp quick guide
+english.UninstallName=Uninstall {#MyAppName}
+english.LaunchApp=Launch {#MyAppName} now
+english.LaunchTutorial=Open the {#MyAppName} tutorial
+brazilian.DesktopIcon=Criar atalho na área de trabalho
+brazilian.ShortcutsGroup=Atalhos:
+brazilian.AppComment=Desinstalar programas, limpar e gerenciar drivers
+brazilian.TutorialName=Tutorial do {#MyAppName}
+brazilian.TutorialComment=Guia rápido do LimpaApp
+brazilian.UninstallName=Desinstalar o {#MyAppName}
+brazilian.LaunchApp=Abrir o {#MyAppName} agora
+brazilian.LaunchTutorial=Abrir o tutorial do {#MyAppName}
+spanish.DesktopIcon=Criar un acceso directo en el escritorio
+spanish.ShortcutsGroup=Accesos directos:
+spanish.AppComment=Desinstalar programas, limpiar y administrar controladores
+spanish.TutorialName=Tutorial de {#MyAppName}
+spanish.TutorialComment=Guía rápida de LimpaApp
+spanish.UninstallName=Desinstalar {#MyAppName}
+spanish.LaunchApp=Abrir {#MyAppName} ahora
+spanish.LaunchTutorial=Abrir el tutorial de {#MyAppName}
 
 [Tasks]
-Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:ShortcutsGroup}"
 
 [Files]
 Source: "publish\LimpaApp.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "TUTORIAL.txt"; DestDir: "{app}\doc"; Flags: ignoreversion
+Source: "TUTORIAL.txt"; DestDir: "{app}\doc"; DestName: "TUTORIAL.txt"; Flags: ignoreversion; Languages: brazilian
+Source: "TUTORIAL.en.txt"; DestDir: "{app}\doc"; DestName: "TUTORIAL.txt"; Flags: ignoreversion; Languages: english
+Source: "TUTORIAL.es.txt"; DestDir: "{app}\doc"; DestName: "TUTORIAL.txt"; Flags: ignoreversion; Languages: spanish
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "Desinstalar programas, limpar e gerenciar drivers"
-Name: "{autoprograms}\Tutorial do {#MyAppName}"; Filename: "{app}\doc\TUTORIAL.txt"; Comment: "Guia rapido do LimpaApp"
-Name: "{autoprograms}\Desinstalar o {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "{cm:AppComment}"
+Name: "{autoprograms}\{cm:TutorialName}"; Filename: "{app}\doc\TUTORIAL.txt"; Comment: "{cm:TutorialComment}"
+Name: "{autoprograms}\{cm:UninstallName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Abrir o {#MyAppName} agora"; Flags: shellexec nowait postinstall skipifsilent
-Filename: "{app}\doc\TUTORIAL.txt"; Description: "Abrir o tutorial do {#MyAppName}"; Flags: shellexec nowait postinstall skipifsilent unchecked
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: shellexec nowait postinstall skipifsilent
+Filename: "{app}\doc\TUTORIAL.txt"; Description: "{cm:LaunchTutorial}"; Flags: shellexec nowait postinstall skipifsilent unchecked

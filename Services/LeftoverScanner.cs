@@ -90,11 +90,11 @@ public static class LeftoverScanner
                 long size = ProgramScanner.ComputeFolderSize(full);
                 items.Add(new LeftoverItem
                 {
-                    Category = CatFiles, Order = 0, Kind = LeftoverKind.Folder,
+                    Category = Loc.T(CatFiles), Order = 0, Kind = LeftoverKind.Folder,
                     Display = full,
-                    Detail = (strong ? "pasta" : "pasta do fabricante") + " · " + (size > 0 ? Fmt.Bytes(size) : "tamanho n/d") + extraDetail,
+                    Detail = Loc.T(strong ? "pasta" : "pasta do fabricante") + " · " + (size > 0 ? Fmt.Bytes(size) : Loc.T("tamanho n/d")) + extraDetail,
                     SizeBytes = size,
-                    Warning = strong ? "" : "Pode ser compartilhada com outros programas do mesmo fabricante",
+                    Warning = strong ? "" : Loc.T("Pode ser compartilhada com outros programas do mesmo fabricante"),
                     Payload = full
                 });
             }
@@ -173,8 +173,8 @@ public static class LeftoverScanner
                     long size = ProgramScanner.ComputeFolderSize(full);
                     items.Add(new LeftoverItem
                     {
-                        Category = CatTemp, Order = 1, Kind = LeftoverKind.Folder, Display = full,
-                        Detail = "pasta temporária · " + (size > 0 ? Fmt.Bytes(size) : "tamanho n/d"), SizeBytes = size, Payload = full
+                        Category = Loc.T(CatTemp), Order = 1, Kind = LeftoverKind.Folder, Display = full,
+                        Detail = Loc.T("pasta temporária") + " · " + (size > 0 ? Fmt.Bytes(size) : Loc.T("tamanho n/d")), SizeBytes = size, Payload = full
                     });
                 }
                 catch { }
@@ -190,8 +190,8 @@ public static class LeftoverScanner
                     long size = 0; try { size = new FileInfo(full).Length; } catch { }
                     items.Add(new LeftoverItem
                     {
-                        Category = CatTemp, Order = 1, Kind = LeftoverKind.File, Display = full,
-                        Detail = "arquivo temporário · " + Fmt.Bytes(size), SizeBytes = size, Payload = full
+                        Category = Loc.T(CatTemp), Order = 1, Kind = LeftoverKind.File, Display = full,
+                        Detail = Loc.T("arquivo temporário") + " · " + Fmt.Bytes(size), SizeBytes = size, Payload = full
                     });
                 }
                 catch { }
@@ -239,8 +239,8 @@ public static class LeftoverScanner
                         if (!seen.Add("reg:" + disp.ToLowerInvariant())) continue;
                         items.Add(new LeftoverItem
                         {
-                            Category = CatRegistry, Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
-                            Detail = "entrada de desinstalação restante",
+                            Category = Loc.T(CatRegistry), Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
+                            Detail = Loc.T("entrada de desinstalação restante"),
                             Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = AppInfo.UninstallSubKey + sub }
                         });
                     }
@@ -280,9 +280,9 @@ public static class LeftoverScanner
                         bool shared = !strong;
                         items.Add(new LeftoverItem
                         {
-                            Category = CatRegistry, Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
-                            Detail = shared ? "chave do fabricante" : "chave do programa",
-                            Warning = shared ? "Pode conter configurações de outros programas do mesmo fabricante" : "",
+                            Category = Loc.T(CatRegistry), Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
+                            Detail = shared ? Loc.T("chave do fabricante") : Loc.T("chave do programa"),
+                            Warning = shared ? Loc.T("Pode conter configurações de outros programas do mesmo fabricante") : "",
                             Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = "SOFTWARE\\" + sub }
                         });
                     }
@@ -325,8 +325,8 @@ public static class LeftoverScanner
                         if (!seen.Add("reg:" + dkey.ToLowerInvariant())) continue;
                         items.Add(new LeftoverItem
                         {
-                            Category = CatStartup, Order = 5, Kind = LeftoverKind.RegistryValue, Display = disp + " → " + vn,
-                            Detail = "valor de inicialização: " + data,
+                            Category = Loc.T(CatStartup), Order = 5, Kind = LeftoverKind.RegistryValue, Display = disp + " → " + vn,
+                            Detail = Loc.T("valor de inicialização:") + " " + data,
                             Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = sub, ValueName = vn }
                         });
                     }
@@ -373,9 +373,9 @@ public static class LeftoverScanner
                     if (!seen.Add("svc:" + sub.ToLowerInvariant())) continue;
                     items.Add(new LeftoverItem
                     {
-                        Category = CatServices, Order = 3, Kind = LeftoverKind.Service, Display = disp,
-                        Detail = "serviço" + (shared ? " (fabricante)" : ""),
-                        Warning = shared ? "Serviço pode ser compartilhado com outros programas do fabricante" : "",
+                        Category = Loc.T(CatServices), Order = 3, Kind = LeftoverKind.Service, Display = disp,
+                        Detail = Loc.T("serviço") + (shared ? " " + Loc.T("(fabricante)") : ""),
+                        Warning = shared ? Loc.T("Serviço pode ser compartilhado com outros programas do fabricante") : "",
                         Payload = sub
                     });
                 }
@@ -418,9 +418,9 @@ public static class LeftoverScanner
                 bool shared = !strong;
                 items.Add(new LeftoverItem
                 {
-                    Category = CatTasks, Order = 4, Kind = LeftoverKind.ScheduledTask, Display = taskName,
-                    Detail = "tarefa agendada" + (shared ? " (fabricante)" : ""),
-                    Warning = shared ? "Tarefa pode pertencer a outro programa do mesmo fabricante" : "",
+                    Category = Loc.T(CatTasks), Order = 4, Kind = LeftoverKind.ScheduledTask, Display = taskName,
+                    Detail = Loc.T("tarefa agendada") + (shared ? " " + Loc.T("(fabricante)") : ""),
+                    Warning = shared ? Loc.T("Tarefa pode pertencer a outro programa do mesmo fabricante") : "",
                     Payload = taskName
                 });
             }
@@ -454,9 +454,9 @@ public static class LeftoverScanner
                     long size = 0; try { size = new FileInfo(full).Length; } catch { }
                     items.Add(new LeftoverItem
                     {
-                        Category = CatStartup, Order = 5, Kind = LeftoverKind.Shortcut, Display = full,
-                        Detail = "atalho de inicialização", SizeBytes = size,
-                        Warning = strong ? "" : "Atalho pode ser de outro programa do mesmo fabricante",
+                        Category = Loc.T(CatStartup), Order = 5, Kind = LeftoverKind.Shortcut, Display = full,
+                        Detail = Loc.T("atalho de inicialização"), SizeBytes = size,
+                        Warning = strong ? "" : Loc.T("Atalho pode ser de outro programa do mesmo fabricante"),
                         Payload = full
                     });
                 }

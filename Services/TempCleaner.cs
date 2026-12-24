@@ -153,7 +153,7 @@ public static class TempCleaner
         foreach (var e in list)
         {
             n++;
-            if (n % 5 == 0 || n == list.Count) progress?.Report($"Limpando {n} de {list.Count}...");
+            if (n % 5 == 0 || n == list.Count) progress?.Report(Loc.F("Limpando {0} de {1}...", n, list.Count));
             try
             {
                 if (e.IsDir)
@@ -183,7 +183,7 @@ public static class TempCleaner
         }
         if (emptyRecycleBin)
         {
-            progress?.Report("Esvaziando a Lixeira...");
+            progress?.Report(Loc.T("Esvaziando a Lixeira..."));
             var (items, bytes) = QueryRecycleBin();
             res.RecycleBinItems = items;
             res.RecycleBinBytes = bytes;

@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loc.ApplyTo(this);
         LstApps.ItemsSource = _view;
         SourceInitialized += (_, _) => NativeMethods.ApplyWindowStyle(this);
         StateChanged += (_, _) => BtnMax.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
         {
             Logger.Log("erro ao listar: " + ex);
             _loading = false;
-            SubTitle.Text = "Não foi possível carregar a lista de programas.";
+            SubTitle.Text = Loc.T("Não foi possível carregar a lista de programas.");
         }
     }
 
@@ -90,7 +91,7 @@ public partial class MainWindow : Window
         _view.Clear();
         foreach (var a in sorted) _view.Add(a);
         if (keep != null && _view.Contains(keep)) LstApps.SelectedItem = keep;
-        LstEmpty.Text = _loading ? "Carregando programas instalados…" : "Nenhum programa encontrado.";
+        LstEmpty.Text = _loading ? Loc.T("Carregando programas instalados…") : Loc.T("Nenhum programa encontrado.");
         LstEmpty.Visibility = _view.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateStats();
     }
@@ -100,8 +101,10 @@ public partial class MainWindow : Window
         if (_loading) return;
         long total = _all.Sum(a => a.SizeBytes);
         int known = _all.Count(a => a.SizeBytes > 0);
-        SubTitle.Text = $"{_all.Count} {(_all.Count == 1 ? "programa instalado" : "programas instalados")}  ·  {Fmt.Bytes(total)} nos tamanhos conhecidos";
-        FooterStats.Text = $"Tudo pronto  ·  {_all.Count} programas  ·  {known} com tamanho conhecido";
+        SubTitle.Text = _all.Count == 1
+            ? Loc.F("{0} programa instalado  ·  {1} nos tamanhos conhecidos", _all.Count, Fmt.Bytes(total))
+            : Loc.F("{0} programas instalados  ·  {1} nos tamanhos conhecidos", _all.Count, Fmt.Bytes(total));
+        FooterStats.Text = Loc.F("Tudo pronto  ·  {0} programas  ·  {1} com tamanho conhecido", _all.Count, known);
         UpdateDrvFooter();
     }
 
@@ -201,10 +204,10 @@ public partial class MainWindow : Window
         DetailContent.Visibility = Visibility.Visible;
         DName.Text = app.Name;
         var meta = new List<string>(2);
-        meta.Add(string.IsNullOrWhiteSpace(app.Publisher) ? "Fabricante não informado" : app.Publisher.Trim());
-        if (!string.IsNullOrWhiteSpace(app.Version)) meta.Add("Versão " + app.Version.Trim());
+        meta.Add(string.IsNullOrWhiteSpace(app.Publisher) ? Loc.T("Fabricante não informado") : app.Publisher.Trim());
+        if (!string.IsNullOrWhiteSpace(app.Version)) meta.Add(Loc.T("Versão") + " " + app.Version.Trim());
         DMeta.Text = string.Join("  ·  ", meta);
-        DScope.Text = app.ScopeText + (app.IsMsi ? "  ·  Instalador MSI" : "");
+        DScope.Text = app.ScopeText + (app.IsMsi ? "  ·  " + Loc.T("Instalador MSI") : "");
         DVersion.Text = string.IsNullOrWhiteSpace(app.Version) ? "—" : app.Version;
         DSize.Text = app.SizeText;
         DDate.Text = app.InstallDateText;
@@ -273,14 +276,14 @@ public partial class MainWindow : Window
     private void StartElapsed()
     {
         _busyStart = DateTime.Now;
-        BusyElapsed.Text = "Tempo: 00:00";
+        BusyElapsed.Text = Loc.T("Tempo: 00:00");
         if (_elapsed == null)
         {
             _elapsed = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _elapsed.Tick += (_, _) =>
             {
                 var t = DateTime.Now - _busyStart;
-                BusyElapsed.Text = $"Tempo: {(int)t.TotalMinutes:00}:{t.Seconds:00}";
+                BusyElapsed.Text = Loc.F("Tempo: {0}:{1}", ((int)t.TotalMinutes).ToString("00"), t.Seconds.ToString("00"));
             };
         }
         _elapsed.Start();
@@ -301,9 +304,9 @@ public partial class MainWindow : Window
         _busy = true;
         _currentApp = app;
         ShowOverlay(BusyCard);
-        BusyNote.Text = BusyNoteUninstall;
-        BusyTitle.Text = (deep ? "Removendo " : "Desinstalando ") + app.Name;
-        SetBusyStatus(deep ? "Preparando a limpeza profunda..." : "Iniciando o desinstalador...");
+        BusyNote.Text = Loc.T(BusyNoteUninstall);
+        BusyTitle.Text = deep ? Loc.F("Removendo {0}", app.Name) : Loc.F("Desinstalando {0}", app.Name);
+        SetBusyStatus(Loc.T(deep ? "Preparando a limpeza profunda..." : "Iniciando o desinstalador..."));
         StartElapsed();
         try
         {
@@ -322,16 +325,16 @@ public partial class MainWindow : Window
                     catch (Exception ex) { Logger.Log("ponto de restauracao: " + ex.Message); }
                 });
 
-                SetBusyStatus("Encerrando processos relacionados...");
+                SetBusyStatus(Loc.T("Encerrando processos relacionados..."));
                 int killed = await Task.Run(() => UninstallService.KillRelatedProcesses(app));
                 Logger.Log($"processos encerrados: {killed}");
 
-                SetBusyStatus("Executando o desinstalador do programa (modo silencioso)...");
+                SetBusyStatus(Loc.T("Executando o desinstalador do programa (modo silencioso)..."));
                 int exit = await UninstallService.RunUninstallerAsync(app, silent: true, s => Logger.Log("desinstalador: " + s));
                 Logger.Log($"desinstalador (silencioso) finalizou com codigo {exit}");
                 await Task.Delay(1500);
 
-                SetBusyStatus("Procurando sobras (arquivos, registro, serviços, tarefas e temporários)...");
+                SetBusyStatus(Loc.T("Procurando sobras (arquivos, registro, serviços, tarefas e temporários)..."));
                 var leftovers = await Task.Run(() => LeftoverScanner.Scan(app));
                 await ReloadListAsync();
                 StopElapsed();
@@ -341,7 +344,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                SetBusyStatus("Aguardando o desinstalador do programa...");
+                SetBusyStatus(Loc.T("Aguardando o desinstalador do programa..."));
                 int exit = await UninstallService.RunUninstallerAsync(app, silent: false, s => Logger.Log("desinstalador: " + s));
                 Logger.Log($"desinstalador finalizou com codigo {exit}");
                 await Task.Delay(600);
@@ -354,7 +357,7 @@ public partial class MainWindow : Window
         {
             Logger.Log("erro no fluxo: " + ex);
             StopElapsed();
-            ShowDone(app, null, "Ocorreu um erro durante o processo: " + ex.Message);
+            ShowDone(app, null, Loc.F("Ocorreu um erro durante o processo: {0}", ex.Message));
         }
     }
 
@@ -375,7 +378,7 @@ public partial class MainWindow : Window
         UnhookReview();
         _currentLeftovers = leftovers;
         foreach (var it in leftovers) it.PropertyChanged += OnLeftoverChanged;
-        ReviewTitle.Text = "Revisar sobras de " + app.Name;
+        ReviewTitle.Text = Loc.F("Revisar sobras de {0}", app.Name);
         var view = new ListCollectionView(leftovers);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LeftoverItem.Category)));
         ReviewList.ItemsSource = view;
@@ -387,12 +390,12 @@ public partial class MainWindow : Window
     {
         int sel = _currentLeftovers.Count(i => i.Selected);
         long bytes = _currentLeftovers.Where(i => i.Selected).Sum(i => Math.Max(0, i.SizeBytes));
-        ReviewSummary.Text = $"{sel} de {_currentLeftovers.Count} selecionados  ·  {Fmt.Bytes(bytes)}";
+        ReviewSummary.Text = Loc.F("{0} de {1} selecionados  ·  {2}", sel, _currentLeftovers.Count, Fmt.Bytes(bytes));
         BtnReviewApply.IsEnabled = sel > 0;
-        BtnReviewApply.Content = sel > 0 ? $"Remover selecionados ({sel})" : "Remover selecionados";
+        BtnReviewApply.Content = sel > 0 ? Loc.F("Remover selecionados ({0})", sel) : Loc.T("Remover selecionados");
         ReviewFooterInfo.Text = sel == 0
-            ? "Nada selecionado — nenhum item será removido."
-            : "Os itens selecionados vão para a quarentena (arquivos) ou são exportados antes da exclusão (registro, serviços e tarefas).";
+            ? Loc.T("Nada selecionado — nenhum item será removido.")
+            : Loc.T("Os itens selecionados vão para a quarentena (arquivos) ou são exportados antes da exclusão (registro, serviços e tarefas).");
     }
 
     private void BtnReviewAll_Click(object sender, RoutedEventArgs e)
@@ -420,9 +423,9 @@ public partial class MainWindow : Window
         if (selected.Count == 0) return;
         UnhookReview();
         ShowOverlay(BusyCard);
-        BusyNote.Text = BusyNoteUninstall;
-        BusyTitle.Text = "Limpando sobras";
-        SetBusyStatus("Removendo itens selecionados...");
+        BusyNote.Text = Loc.T(BusyNoteUninstall);
+        BusyTitle.Text = Loc.T("Limpando sobras");
+        SetBusyStatus(Loc.T("Removendo itens selecionados..."));
         StartElapsed();
         try
         {
@@ -435,7 +438,7 @@ public partial class MainWindow : Window
         {
             Logger.Log("erro na limpeza: " + ex);
             StopElapsed();
-            ShowDone(app, null, "Ocorreu um erro durante a limpeza: " + ex.Message);
+            ShowDone(app, null, Loc.F("Ocorreu um erro durante a limpeza: {0}", ex.Message));
         }
     }
 
@@ -443,13 +446,13 @@ public partial class MainWindow : Window
 
     private void ConfigureDoneDefaults()
     {
-        DoneLbl1.Text = "itens removidos";
-        DoneLbl2.Text = "espaço liberado";
-        DoneLbl3.Text = "não removidos";
+        DoneLbl1.Text = Loc.T("itens removidos");
+        DoneLbl2.Text = Loc.T("espaço liberado");
+        DoneLbl3.Text = Loc.T("não removidos");
         DoneCol2.Visibility = Visibility.Visible;
         DoneCol3.Visibility = Visibility.Visible;
         DoneFailed.Foreground = (Brush)FindResource("Warn");
-        BtnDoneOpenQ.Content = "Abrir quarentena";
+        BtnDoneOpenQ.Content = Loc.T("Abrir quarentena");
     }
 
     private void ShowDoneInfo(string title, string subtitle)
@@ -468,7 +471,7 @@ public partial class MainWindow : Window
         ConfigureDoneDefaults();
         if (error != null)
         {
-            DoneTitle.Text = "Algo não saiu como esperado";
+            DoneTitle.Text = Loc.T("Algo não saiu como esperado");
             DoneSubtitle.Text = error;
             DoneStatsPanel.Visibility = Visibility.Collapsed;
             DoneQuarantine.Visibility = Visibility.Collapsed;
@@ -476,22 +479,22 @@ public partial class MainWindow : Window
         }
         else if (res == null)
         {
-            DoneTitle.Text = "Desinstalação concluída";
-            DoneSubtitle.Text = $"{app.Name} foi desinstalado. Nenhuma sobra relacionada foi encontrada.";
+            DoneTitle.Text = Loc.T("Desinstalação concluída");
+            DoneSubtitle.Text = Loc.F("{0} foi desinstalado. Nenhuma sobra relacionada foi encontrada.", app.Name);
             DoneStatsPanel.Visibility = Visibility.Collapsed;
             DoneQuarantine.Visibility = Visibility.Collapsed;
             BtnDoneOpenQ.Visibility = Visibility.Collapsed;
         }
         else
         {
-            DoneTitle.Text = "Tudo limpo!";
-            DoneSubtitle.Text = $"{app.Name} foi desinstalado e as sobras selecionadas foram tratadas.";
+            DoneTitle.Text = Loc.T("Tudo limpo!");
+            DoneSubtitle.Text = Loc.F("{0} foi desinstalado e as sobras selecionadas foram tratadas.", app.Name);
             DoneStatsPanel.Visibility = Visibility.Visible;
             DoneRemoved.Text = res.Removed.ToString();
             DoneFreed.Text = Fmt.Bytes(res.FreedBytes);
             DoneFailed.Text = res.Failed.ToString();
             DoneQuarantine.Visibility = Visibility.Visible;
-            DoneQuarantine.Text = "Quarentena: " + res.QuarantineDir + (res.Failed > 0 ? $"\n{res.Failed} item(ns) não puderam ser removidos. Detalhes em C:\\ProgramData\\LimpaApp\\logs" : "");
+            DoneQuarantine.Text = Loc.F("Quarentena: {0}", res.QuarantineDir) + (res.Failed > 0 ? Loc.F("\n{0} item(ns) não puderam ser removidos. Detalhes em C:\\ProgramData\\LimpaApp\\logs", res.Failed) : "");
             BtnDoneOpenQ.Visibility = Visibility.Visible;
             _lastQuarantine = res.QuarantineDir;
         }
@@ -528,7 +531,7 @@ public partial class MainWindow : Window
         _tempScan = null;
         _tempDone = false;
         ShowOverlay(TempCard);
-        TempStatus.Text = "Analisando arquivos temporários e Lixeira...";
+        TempStatus.Text = Loc.T("Analisando arquivos temporários e Lixeira...");
         TempSummaryBox.Visibility = Visibility.Collapsed;
         TempSummaryLeft.Text = "";
         TempSummaryRight.Text = "";
@@ -539,7 +542,7 @@ public partial class MainWindow : Window
         ChkBin.IsEnabled = false;
         BtnTempCancel.Visibility = Visibility.Visible;
         BtnTempCancel.IsEnabled = true;
-        BtnTempClean.Content = "Limpar agora";
+        BtnTempClean.Content = Loc.T("Limpar agora");
         BtnTempClean.IsEnabled = false;
         try
         {
@@ -552,37 +555,37 @@ public partial class MainWindow : Window
                 TempSummaryBox.Visibility = Visibility.Visible;
                 int dirs = scan.Entries.Count(x => x.IsDir);
                 int files = scan.Entries.Count - dirs;
-                TempSummaryLeft.Text = $"{scan.Entries.Count} itens  ·  {dirs} pastas e {files} arquivos";
+                TempSummaryLeft.Text = Loc.F("{0} itens  ·  {1} pastas e {2} arquivos", scan.Entries.Count, dirs, files);
                 TempSummaryRight.Text = Fmt.Bytes(scan.TotalBytes);
             }
             TempBinBox.Visibility = Visibility.Visible;
             ChkBin.IsEnabled = hasBin;
             ChkBin.IsChecked = hasBin;
             TempBinInfo.Text = hasBin
-                ? $"{scan.RecycleBinItems} {(scan.RecycleBinItems == 1 ? "item" : "itens")}  ·  {Fmt.Bytes(scan.RecycleBinBytes)}"
-                : "A Lixeira já está vazia";
+                ? (scan.RecycleBinItems == 1 ? Loc.F("{0} item  ·  {1}", scan.RecycleBinItems, Fmt.Bytes(scan.RecycleBinBytes)) : Loc.F("{0} itens  ·  {1}", scan.RecycleBinItems, Fmt.Bytes(scan.RecycleBinBytes)))
+                : Loc.T("A Lixeira já está vazia");
             if (!hasTemp && !hasBin)
             {
-                TempStatus.Text = "Nada para limpar — as pastas temporárias e a Lixeira já estão vazias.";
+                TempStatus.Text = Loc.T("Nada para limpar — as pastas temporárias e a Lixeira já estão vazias.");
                 BtnTempCancel.Visibility = Visibility.Collapsed;
-                BtnTempClean.Content = "Concluir";
+                BtnTempClean.Content = Loc.T("Concluir");
                 BtnTempClean.IsEnabled = true;
                 _tempDone = true;
                 return;
             }
             TempStatus.Text = hasTemp && hasBin
-                ? "Foram encontrados arquivos temporários e itens na Lixeira que podem ser removidos:"
+                ? Loc.T("Foram encontrados arquivos temporários e itens na Lixeira que podem ser removidos:")
                 : hasTemp
-                    ? "Foram encontrados arquivos e pastas temporários que podem ser removidos com segurança:"
-                    : "A Lixeira contém itens que serão apagados em definitivo:";
+                    ? Loc.T("Foram encontrados arquivos e pastas temporários que podem ser removidos com segurança:")
+                    : Loc.T("A Lixeira contém itens que serão apagados em definitivo:");
             BtnTempClean.IsEnabled = true;
         }
         catch (Exception ex)
         {
             Logger.Log("temp scan: " + ex.Message);
-            TempStatus.Text = "Não foi possível analisar os arquivos temporários: " + ex.Message;
+            TempStatus.Text = Loc.F("Não foi possível analisar os arquivos temporários: {0}", ex.Message);
             BtnTempCancel.Visibility = Visibility.Collapsed;
-            BtnTempClean.Content = "Concluir";
+            BtnTempClean.Content = Loc.T("Concluir");
             BtnTempClean.IsEnabled = true;
             _tempDone = true;
         }
@@ -599,38 +602,38 @@ public partial class MainWindow : Window
         BtnTempCancel.IsEnabled = false;
         ChkBin.IsEnabled = false;
         bool doBin = ChkBin.IsChecked == true && _tempScan.RecycleBinItems + _tempScan.RecycleBinBytes > 0;
-        TempStatus.Text = "Limpando...";
+        TempStatus.Text = Loc.T("Limpando...");
         try
         {
             var prog = new Progress<string>(s => TempStatus.Text = s);
             var res = await TempCleaner.CleanAsync(_tempScan.Entries, doBin, prog);
             _tempDone = true;
-            TempStatus.Text = "Limpeza concluída.";
+            TempStatus.Text = Loc.T("Limpeza concluída.");
             ChkBin.Visibility = Visibility.Collapsed;
             TempBinBox.Visibility = doBin ? Visibility.Visible : Visibility.Collapsed;
             if (doBin)
             {
                 TempBinInfo.Text = res.RecycleBinEmptied
-                    ? $"Lixeira esvaziada  ·  {res.RecycleBinItems} {(res.RecycleBinItems == 1 ? "item" : "itens")}  ·  {Fmt.Bytes(res.RecycleBinBytes)}"
-                    : "Não foi possível esvaziar a Lixeira (itens em uso ou permissão negada)";
+                    ? Loc.T("Lixeira esvaziada") + "  ·  " + (res.RecycleBinItems == 1 ? Loc.F("{0} item", res.RecycleBinItems) : Loc.F("{0} itens", res.RecycleBinItems)) + "  ·  " + Fmt.Bytes(res.RecycleBinBytes)
+                    : Loc.T("Não foi possível esvaziar a Lixeira (itens em uso ou permissão negada)");
             }
             if (_tempScan.Entries.Count > 0)
             {
                 long tempFreed = res.FreedBytes - (res.RecycleBinEmptied ? res.RecycleBinBytes : 0);
                 TempSummaryBox.Visibility = Visibility.Visible;
-                TempSummaryLeft.Text = $"{res.Deleted} itens temporários removidos" + (res.Skipped > 0 ? $"  ·  {res.Skipped} em uso ignorados" : "");
-                TempSummaryRight.Text = Fmt.Bytes(tempFreed) + " liberados";
+                TempSummaryLeft.Text = Loc.F("{0} itens temporários removidos", res.Deleted) + (res.Skipped > 0 ? Loc.F("  ·  {0} em uso ignorados", res.Skipped) : "");
+                TempSummaryRight.Text = Loc.F("{0} liberados", Fmt.Bytes(tempFreed));
             }
             BtnTempCancel.Visibility = Visibility.Collapsed;
-            BtnTempClean.Content = "Concluir";
+            BtnTempClean.Content = Loc.T("Concluir");
             BtnTempClean.IsEnabled = true;
         }
         catch (Exception ex)
         {
             Logger.Log("temp clean: " + ex.Message);
-            TempStatus.Text = "Erro ao limpar: " + ex.Message;
+            TempStatus.Text = Loc.F("Erro ao limpar: {0}", ex.Message);
             BtnTempCancel.Visibility = Visibility.Collapsed;
-            BtnTempClean.Content = "Concluir";
+            BtnTempClean.Content = Loc.T("Concluir");
             BtnTempClean.IsEnabled = true;
             _tempDone = true;
         }
@@ -670,14 +673,14 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Logger.Log("drivers init: " + ex);
-            DrvLibInfo.Text = "Não foi possível procurar a biblioteca de drivers: " + ex.Message;
+            DrvLibInfo.Text = Loc.F("Não foi possível procurar a biblioteca de drivers: {0}", ex.Message);
         }
     }
 
     private void UpdateDrvSubTitle()
     {
-        if (_drvLib == null) DrvSubTitle.Text = "Biblioteca offline não encontrada  ·  use “Baixar biblioteca completa…” ou “Baixar da internet”";
-        else DrvSubTitle.Text = $"{_drvLib.PackCount} pacotes offline na biblioteca  ·  verifique e instale drivers sem baixar nada";
+        if (_drvLib == null) DrvSubTitle.Text = Loc.T("Biblioteca offline não encontrada  ·  use “Baixar biblioteca completa…” ou “Baixar da internet”");
+        else DrvSubTitle.Text = Loc.F("{0} pacotes offline na biblioteca  ·  verifique e instale drivers sem baixar nada", _drvLib.PackCount);
     }
 
     private void ApplyLibrary(DriverLibrary? lib)
@@ -686,14 +689,16 @@ public partial class MainWindow : Window
         DrvCats.Children.Clear();
         if (lib == null)
         {
-            DrvLibInfo.Text = "Nenhuma biblioteca de drivers offline encontrada. Escolha a pasta que contém o SDI e a pasta drivers (ex.: DRIVERS OFFLINE) — use “Baixar biblioteca completa…” para guardar todos os drivers numa pasta sua, ou “Baixar da internet” para procurar os drivers no Windows Update.";
+            DrvLibInfo.Text = Loc.T("Nenhuma biblioteca de drivers offline encontrada. Escolha a pasta que contém o SDI e a pasta drivers (ex.: DRIVERS OFFLINE) — use “Baixar biblioteca completa…” para guardar todos os drivers numa pasta sua, ou “Baixar da internet” para procurar os drivers no Windows Update.");
             DrvLibPath.Text = "";
             BtnDrvScan.IsEnabled = false;
         }
         else
         {
             DriverService.SaveLibrary(lib.Root);
-            DrvLibInfo.Text = $"{lib.PackCount} {(lib.PackCount == 1 ? "pacote de drivers" : "pacotes de drivers")}  ·  {Fmt.Bytes(lib.TotalBytes)}";
+            DrvLibInfo.Text = lib.PackCount == 1
+                ? Loc.F("{0} pacote de drivers  ·  {1}", lib.PackCount, Fmt.Bytes(lib.TotalBytes))
+                : Loc.F("{0} pacotes de drivers  ·  {1}", lib.PackCount, Fmt.Bytes(lib.TotalBytes));
             DrvLibPath.Text = lib.Root;
             var bg = (Brush)FindResource("Surface2");
             var fg = (Brush)FindResource("Text2");
@@ -720,24 +725,24 @@ public partial class MainWindow : Window
         if (TabDrivers.IsChecked != true) return;
         if (_drvLib == null)
         {
-            FooterStats.Text = "Drivers  ·  biblioteca offline não encontrada";
+            FooterStats.Text = Loc.T("Drivers  ·  biblioteca offline não encontrada");
             return;
         }
         string extra = _drvScan == null
-            ? "verificação ainda não realizada"
+            ? Loc.T("verificação ainda não realizada")
             : _drvItems.Count == 0
-                ? "nenhum driver pendente"
-                : $"{_drvItems.Count} {(_drvItems.Count == 1 ? "item pendente" : "itens pendentes")}";
-        FooterStats.Text = $"Drivers  ·  biblioteca com {_drvLib.PackCount} pacotes ({Fmt.Bytes(_drvLib.TotalBytes)})  ·  {extra}";
+                ? Loc.T("nenhum driver pendente")
+                : (_drvItems.Count == 1 ? Loc.F("{0} item pendente", _drvItems.Count) : Loc.F("{0} itens pendentes", _drvItems.Count));
+        FooterStats.Text = Loc.F("Drivers  ·  biblioteca com {0} pacotes ({1})  ·  {2}", _drvLib.PackCount, Fmt.Bytes(_drvLib.TotalBytes), extra);
     }
 
     private async void BtnDrvPick_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Escolha a pasta da biblioteca offline (contém SDI_x64_R*.exe e a pasta drivers)" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Escolha a pasta da biblioteca offline (contém SDI_x64_R*.exe e a pasta drivers)") };
         if (dlg.ShowDialog(this) != true) return;
         string folder = dlg.FolderName;
-        DrvLibInfo.Text = "Verificando a pasta escolhida…";
+        DrvLibInfo.Text = Loc.T("Verificando a pasta escolhida…");
         var lib = await Task.Run(() => DriverService.InspectOrFind(folder));
         if (lib == null)
         {
@@ -745,12 +750,12 @@ public partial class MainWindow : Window
             if (_drvLib != null)
             {
                 ApplyLibrary(_drvLib);
-                DrvLibInfo.Text = "A pasta escolhida não contém uma biblioteca do SDI (SDI_x64_R*.exe + pasta drivers com pacotes DP_*.7z). Mantendo a biblioteca anterior.";
+                DrvLibInfo.Text = Loc.T("A pasta escolhida não contém uma biblioteca do SDI (SDI_x64_R*.exe + pasta drivers com pacotes DP_*.7z). Mantendo a biblioteca anterior.");
                 DrvLibPath.Text = _drvLib.Root;
             }
             else
             {
-                DrvLibInfo.Text = "A pasta escolhida não contém uma biblioteca do SDI (SDI_x64_R*.exe + pasta drivers com pacotes DP_*.7z).";
+                DrvLibInfo.Text = Loc.T("A pasta escolhida não contém uma biblioteca do SDI (SDI_x64_R*.exe + pasta drivers com pacotes DP_*.7z).");
             }
             return;
         }
@@ -760,7 +765,7 @@ public partial class MainWindow : Window
             UnhookDrvItems();
             _drvItems = new List<DriverUpdateItem>();
             DrvList.ItemsSource = null;
-            DrvScanInfo.Text = "Biblioteca alterada. Clique em Verificar drivers para analisar este computador.";
+            DrvScanInfo.Text = Loc.T("Biblioteca alterada. Clique em Verificar drivers para analisar este computador.");
             UpdateDrvSelection();
             UpdateDrvEmpty();
         }
@@ -770,27 +775,27 @@ public partial class MainWindow : Window
     private async void BtnDrvDownloadAll_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Escolha uma pasta vazia (ou uma biblioteca existente) para guardar os drivers" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Escolha uma pasta vazia (ou uma biblioteca existente) para guardar os drivers") };
         if (dlg.ShowDialog(this) != true) return;
         string folder = dlg.FolderName;
         var confirm = MessageBox.Show(this,
-            "Baixar a biblioteca completa de drivers do SDI?\n\n" +
+            Loc.F("Baixar a biblioteca completa de drivers do SDI?\n\n" +
             "• São cerca de 50 GB de pacotes de drivers (todos os que o SDI oferece).\n" +
             "• O download é feito pelo torrent oficial do SDI, em segundo plano.\n" +
             "• Pode levar horas, dependendo da sua internet.\n" +
-            "• Destino: " + folder + "\n\n" +
-            "Depois de baixada, use “Verificar drivers” nessa pasta para instalar offline, mesmo sem internet. Deseja continuar?",
-            "Baixar biblioteca completa", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            "• Destino: {0}\n\n" +
+            "Depois de baixada, use “Verificar drivers” nessa pasta para instalar offline, mesmo sem internet. Deseja continuar?", folder),
+            Loc.T("Baixar biblioteca completa"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         _busy = true;
         _drvDlCancel = new CancellationTokenSource();
         ShowOverlay(BusyCard);
         BtnBusyCancel.Visibility = Visibility.Visible;
-        BtnBusyCancel.Content = "Cancelar download";
-        BusyTitle.Text = "Baixando biblioteca de drivers";
-        BusyNote.Text = "O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Não feche o LimpaApp. Se cancelar, os pacotes parciais baixados são apagados.";
-        SetBusyStatus("Preparando o download...");
+        BtnBusyCancel.Content = Loc.T("Cancelar download");
+        BusyTitle.Text = Loc.T("Baixando biblioteca de drivers");
+        BusyNote.Text = Loc.T("O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Não feche o LimpaApp. Se cancelar, os pacotes parciais baixados são apagados.");
+        SetBusyStatus(Loc.T("Preparando o download..."));
         StartElapsed();
         try
         {
@@ -801,12 +806,12 @@ public partial class MainWindow : Window
             BtnBusyCancel.Visibility = Visibility.Collapsed;
             if (res.Canceled)
             {
-                ShowDoneInfo("Download cancelado", "O download da biblioteca foi interrompido e os pacotes parciais foram apagados. Nenhum driver foi instalado ou alterado neste computador.");
+                ShowDoneInfo(Loc.T("Download cancelado"), Loc.T("O download da biblioteca foi interrompido e os pacotes parciais foram apagados. Nenhum driver foi instalado ou alterado neste computador."));
                 return;
             }
             if (!res.Ok)
             {
-                ShowDoneInfo("Não foi possível baixar a biblioteca", res.Error);
+                ShowDoneInfo(Loc.T("Não foi possível baixar a biblioteca"), res.Error);
                 return;
             }
             if (res.LibraryPacks > 0)
@@ -820,7 +825,7 @@ public partial class MainWindow : Window
                         UnhookDrvItems();
                         _drvItems = new List<DriverUpdateItem>();
                         DrvList.ItemsSource = null;
-                        DrvScanInfo.Text = "Biblioteca alterada. Clique em Verificar drivers para analisar este computador.";
+                        DrvScanInfo.Text = Loc.T("Biblioteca alterada. Clique em Verificar drivers para analisar este computador.");
                         UpdateDrvSelection();
                         UpdateDrvEmpty();
                     }
@@ -829,26 +834,26 @@ public partial class MainWindow : Window
             }
             if (res.NothingToDo)
             {
-                ShowDoneInfo("Biblioteca já atualizada", $"Todos os pacotes disponíveis já estão na pasta {res.Folder} ({res.LibraryPacks} pacotes, {Fmt.Bytes(res.LibraryBytes)}). Nada foi baixado.");
+                ShowDoneInfo(Loc.T("Biblioteca já atualizada"), Loc.F("Todos os pacotes disponíveis já estão na pasta {0} ({1} pacotes, {2}). Nada foi baixado.", res.Folder, res.LibraryPacks, Fmt.Bytes(res.LibraryBytes)));
                 return;
             }
             ConfigureDoneDefaults();
-            DoneTitle.Text = "Biblioteca de drivers guardada!";
-            DoneSubtitle.Text = "Os pacotes de drivers foram baixados e guardados para instalação offline.";
+            DoneTitle.Text = Loc.T("Biblioteca de drivers guardada!");
+            DoneSubtitle.Text = Loc.T("Os pacotes de drivers foram baixados e guardados para instalação offline.");
             DoneStatsPanel.Visibility = Visibility.Visible;
             DoneRemoved.Text = res.PacksAdded.ToString();
-            DoneLbl1.Text = res.PacksAdded == 1 ? "pacote baixado" : "pacotes baixados";
+            DoneLbl1.Text = res.PacksAdded == 1 ? Loc.T("pacote baixado") : Loc.T("pacotes baixados");
             DoneFreed.Text = Fmt.Bytes(res.DownloadedBytes);
-            DoneLbl2.Text = "baixados da internet";
+            DoneLbl2.Text = Loc.T("baixados da internet");
             DoneFailed.Foreground = (Brush)FindResource("Accent");
             DoneFailed.Text = res.LibraryPacks.ToString();
-            DoneLbl3.Text = res.LibraryPacks == 1 ? "pacote na biblioteca" : "pacotes na biblioteca";
+            DoneLbl3.Text = res.LibraryPacks == 1 ? Loc.T("pacote na biblioteca") : Loc.T("pacotes na biblioteca");
             DoneQuarantine.Visibility = Visibility.Visible;
-            DoneQuarantine.Text = "Pasta: " + res.Folder + $"  ·  biblioteca com {Fmt.Bytes(res.LibraryBytes)}"
-                + (res.PacksRemoved > 0 ? $"\n{res.PacksRemoved} pacote(s) antigo(s) foram substituídos por versões mais novas." : "")
-                + "\nPara instalar offline neste ou em outros PCs, use “Verificar drivers” com esta biblioteca.";
+            DoneQuarantine.Text = Loc.F("Pasta: {0}", res.Folder) + Loc.F("  ·  biblioteca com {0}", Fmt.Bytes(res.LibraryBytes))
+                + (res.PacksRemoved > 0 ? "\n" + Loc.F("{0} pacote(s) antigo(s) foram substituídos por versões mais novas.", res.PacksRemoved) : "")
+                + "\n" + Loc.T("Para instalar offline neste ou em outros PCs, use “Verificar drivers” com esta biblioteca.");
             BtnDoneOpenQ.Visibility = Visibility.Visible;
-            BtnDoneOpenQ.Content = "Abrir pasta";
+            BtnDoneOpenQ.Content = Loc.T("Abrir pasta");
             _lastQuarantine = res.Folder;
             ShowOverlay(DoneCard);
         }
@@ -858,7 +863,7 @@ public partial class MainWindow : Window
             StopElapsed();
             _busy = false;
             BtnBusyCancel.Visibility = Visibility.Collapsed;
-            ShowDoneInfo("Algo não saiu como esperado", "Ocorreu um erro ao baixar a biblioteca: " + ex.Message);
+            ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro ao baixar a biblioteca: {0}", ex.Message));
         }
         finally
         {
@@ -870,7 +875,7 @@ public partial class MainWindow : Window
     private void BtnBusyCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_drvDlCancel == null) return;
-        SetBusyStatus("Cancelando o download e apagando os pacotes parciais...");
+        SetBusyStatus(Loc.T("Cancelando o download e apagando os pacotes parciais..."));
         BtnBusyCancel.IsEnabled = false;
         _drvDlCancel.Cancel();
     }
@@ -886,23 +891,23 @@ public partial class MainWindow : Window
     {
         try
         {
-            DrvDevInfo.Text = "Verificando dispositivos…";
+            DrvDevInfo.Text = Loc.T("Verificando dispositivos…");
             DrvDevOk.Visibility = Visibility.Collapsed;
             var info = await Task.Run(() => DriverService.GetDevices());
             DrvProblems.ItemsSource = info.Problems;
             int prob = info.Problems.Count;
             if (info.Error.Length > 0)
             {
-                DrvDevInfo.Text = "Não foi possível verificar os dispositivos (" + info.Error + ").";
+                DrvDevInfo.Text = Loc.F("Não foi possível verificar os dispositivos ({0}).", info.Error);
                 return;
             }
-            DrvDevInfo.Text = $"{info.TotalDevices} {(info.TotalDevices == 1 ? "dispositivo encontrado" : "dispositivos encontrados")} no Windows" + (prob > 0 ? $"  ·  {prob} com problema" : "");
+            DrvDevInfo.Text = (info.TotalDevices == 1 ? Loc.F("{0} dispositivo encontrado no Windows", info.TotalDevices) : Loc.F("{0} dispositivos encontrados no Windows", info.TotalDevices)) + (prob > 0 ? Loc.F("  ·  {0} com problema", prob) : "");
             DrvDevOk.Visibility = prob == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {
             Logger.Log("drivers devices: " + ex.Message);
-            DrvDevInfo.Text = "Não foi possível verificar os dispositivos: " + ex.Message;
+            DrvDevInfo.Text = Loc.F("Não foi possível verificar os dispositivos: {0}", ex.Message);
         }
     }
 
@@ -916,9 +921,9 @@ public partial class MainWindow : Window
         var lib = _drvLib;
         _busy = true;
         ShowOverlay(BusyCard);
-        BusyTitle.Text = "Verificando drivers";
-        BusyNote.Text = "A análise usa o SDI em modo silencioso sobre a sua biblioteca offline. Nada é baixado da internet nem instalado nesta etapa.";
-        SetBusyStatus("Preparando a análise...");
+        BusyTitle.Text = Loc.T("Verificando drivers");
+        BusyNote.Text = Loc.T("A análise usa o SDI em modo silencioso sobre a sua biblioteca offline. Nada é baixado da internet nem instalado nesta etapa.");
+        SetBusyStatus(Loc.T("Preparando a análise..."));
         StartElapsed();
         DriverScanResult res;
         try
@@ -956,15 +961,17 @@ public partial class MainWindow : Window
         DrvList.ItemsSource = _drvItems;
         if (res.Error.Length > 0)
         {
-            DrvScanInfo.Text = "A verificação falhou: " + res.Error + ". Detalhes em C:\\ProgramData\\LimpaApp\\logs.";
+            DrvScanInfo.Text = Loc.F("A verificação falhou: {0}. Detalhes em C:\\ProgramData\\LimpaApp\\logs.", res.Error);
         }
         else if (_drvItems.Count == 0)
         {
-            DrvScanInfo.Text = $"Análise concluída: {res.Devices} dispositivos verificados e nenhum driver pendente — tudo atualizado.";
+            DrvScanInfo.Text = Loc.F("Análise concluída: {0} dispositivos verificados e nenhum driver pendente — tudo atualizado.", res.Devices);
         }
         else
         {
-            DrvScanInfo.Text = $"Análise concluída: {res.Devices} dispositivos verificados  ·  {_drvItems.Count} {(_drvItems.Count == 1 ? "item pode ser instalado" : "itens podem ser instalados")}";
+            DrvScanInfo.Text = _drvItems.Count == 1
+                ? Loc.F("Análise concluída: {0} dispositivos verificados  ·  {1} item pode ser instalado", res.Devices, _drvItems.Count)
+                : Loc.F("Análise concluída: {0} dispositivos verificados  ·  {1} itens podem ser instalados", res.Devices, _drvItems.Count);
         }
         UpdateDrvSelection();
         UpdateDrvEmpty();
@@ -976,10 +983,10 @@ public partial class MainWindow : Window
         DrvListEmpty.Visibility = _drvItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_drvItems.Count > 0) return;
         DrvListEmpty.Text = _drvScan == null
-            ? "Clique em “Verificar drivers” para analisar os drivers deste computador usando a biblioteca offline.\n\nNada é baixado da internet: os pacotes já estão na sua biblioteca. Se faltar algum driver, use “Baixar da internet”."
+            ? Loc.T("Clique em “Verificar drivers” para analisar os drivers deste computador usando a biblioteca offline. Nada é baixado da internet: os pacotes já estão na sua biblioteca. Se faltar algum driver, use “Baixar da internet”.")
             : _drvScan.Error.Length > 0
-                ? "Não foi possível concluir a verificação. Tente novamente."
-                : "Nenhum driver pendente — todos os dispositivos estão atualizados.";
+                ? Loc.T("Não foi possível concluir a verificação. Tente novamente.")
+                : Loc.T("Nenhum driver pendente — todos os dispositivos estão atualizados.");
     }
 
     private void UpdateDrvSelection()
@@ -987,8 +994,8 @@ public partial class MainWindow : Window
         int sel = _drvItems.Count(i => i.Selected);
         DrvSelLinks.Visibility = _drvItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BtnDrvInstall.IsEnabled = sel > 0 && !_busy;
-        BtnDrvInstall.Content = sel > 0 ? $"Instalar selecionados ({sel})" : "Instalar selecionados";
-        DrvSelInfo.Text = _drvItems.Count == 0 ? "" : $"{sel} de {_drvItems.Count} selecionados  ·  drivers da biblioteca offline";
+        BtnDrvInstall.Content = sel > 0 ? Loc.F("Instalar selecionados ({0})", sel) : Loc.T("Instalar selecionados");
+        DrvSelInfo.Text = _drvItems.Count == 0 ? "" : Loc.F("{0} de {1} selecionados  ·  drivers da biblioteca offline", sel, _drvItems.Count);
     }
 
     private void BtnDrvAll_Click(object sender, RoutedEventArgs e)
@@ -1011,20 +1018,20 @@ public partial class MainWindow : Window
         var lib = _drvLib;
         _busy = true;
         ShowOverlay(BusyCard);
-        BusyTitle.Text = selected.Count == 1 ? "Instalando 1 driver" : $"Instalando {selected.Count} drivers";
-        BusyNote.Text = "Cada driver é extraído do pacote offline e instalado com o pnputil do Windows. Ao final, os temporários são apagados; os pacotes .7z usados só são apagados quando a biblioteca foi baixada pelo LimpaApp. Não feche o LimpaApp durante o processo.";
-        SetBusyStatus("Preparando a instalação...");
+        BusyTitle.Text = selected.Count == 1 ? Loc.T("Instalando 1 driver") : Loc.F("Instalando {0} drivers", selected.Count);
+        BusyNote.Text = Loc.T("Cada driver é extraído do pacote offline e instalado com o pnputil do Windows. Ao final, os temporários são apagados; os pacotes .7z usados só são apagados quando a biblioteca foi baixada pelo LimpaApp. Não feche o LimpaApp durante o processo.");
+        SetBusyStatus(Loc.T("Preparando a instalação..."));
         StartElapsed();
         try
         {
             var prog = new Progress<string>(s => SetBusyStatus(s));
             var res = await DriverService.InstallAsync(lib, selected, prog);
-            SetBusyStatus("Verificando novamente...");
+            SetBusyStatus(Loc.T("Verificando novamente..."));
             var scan = await DriverService.ScanUpdatesAsync(lib, null);
             DriverCleanupResult? cleanup = null;
             if (res.Installed > 0)
             {
-                SetBusyStatus("Limpando temporários e registros da instalação...");
+                SetBusyStatus(Loc.T("Limpando temporários e registros da instalação..."));
                 cleanup = await Task.Run(() => DriverService.CleanupAfterLibraryInstall(lib, res));
                 if (cleanup.PacksRemoved > 0)
                 {
@@ -1042,7 +1049,7 @@ public partial class MainWindow : Window
             Logger.Log("drivers install: " + ex);
             StopElapsed();
             _busy = false;
-            ShowDoneInfo("Algo não saiu como esperado", "Ocorreu um erro durante a instalação: " + ex.Message);
+            ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro durante a instalação: {0}", ex.Message));
         }
         finally
         {
@@ -1054,43 +1061,49 @@ public partial class MainWindow : Window
     {
         ConfigureDoneDefaults();
         bool okAll = res.Failed == 0 && res.Installed > 0;
-        DoneTitle.Text = okAll ? "Drivers atualizados!" : res.Installed > 0 ? "Instalação concluída com falhas" : "Não foi possível instalar";
+        DoneTitle.Text = okAll ? Loc.T("Drivers atualizados!") : res.Installed > 0 ? Loc.T("Instalação concluída com falhas") : Loc.T("Não foi possível instalar");
         DoneSubtitle.Text = okAll
-            ? $"{res.Installed} {(res.Installed == 1 ? "driver foi instalado" : "drivers foram instalados")} a partir da biblioteca offline."
-            : $"{res.Installed} {((res.Installed == 1) ? "instalado" : "instalados")}  ·  {res.Failed} com falha.";
+            ? (res.Installed == 1 ? Loc.F("{0} driver foi instalado a partir da biblioteca offline.", res.Installed) : Loc.F("{0} drivers foram instalados a partir da biblioteca offline.", res.Installed))
+            : (res.Installed == 1 ? Loc.F("{0} instalado  ·  {1} com falha.", res.Installed, res.Failed) : Loc.F("{0} instalados  ·  {1} com falha.", res.Installed, res.Failed));
         DoneStatsPanel.Visibility = Visibility.Visible;
         DoneRemoved.Text = res.Installed.ToString();
-        DoneLbl1.Text = res.Installed == 1 ? "instalado" : "instalados";
+        DoneLbl1.Text = res.Installed == 1 ? Loc.T("instalado") : Loc.T("instalados");
         DoneFreed.Text = scan.Error.Length == 0 ? scan.Items.Count.ToString() : "—";
-        DoneLbl2.Text = scan.Items.Count == 1 ? "ainda pendente" : "ainda pendentes";
+        DoneLbl2.Text = scan.Items.Count == 1 ? Loc.T("ainda pendente") : Loc.T("ainda pendentes");
         DoneFailed.Text = res.Failed.ToString();
-        DoneLbl3.Text = res.Failed == 1 ? "falha" : "falhas";
+        DoneLbl3.Text = res.Failed == 1 ? Loc.T("falha") : Loc.T("falhas");
         string note = "";
         if (res.Failures.Count > 0)
         {
-            note = "Falhas: " + string.Join("; ", res.Failures.Take(3)) + (res.Failures.Count > 3 ? "…" : "") + "\n";
+            note = Loc.T("Falhas:") + " " + string.Join("; ", res.Failures.Take(3)) + (res.Failures.Count > 3 ? "…" : "") + "\n";
         }
         if (cleanup != null)
         {
             if (cleanup.PacksRemoved > 0)
             {
-                note += $"{cleanup.PacksRemoved} {(cleanup.PacksRemoved == 1 ? "pacote .7z usado foi removido" : "pacotes .7z usados foram removidos")} da biblioteca ({Fmt.Bytes(cleanup.PacksBytes)}).\n";
+                note += (cleanup.PacksRemoved == 1
+                    ? Loc.F("{0} pacote .7z usado foi removido da biblioteca ({1}).", cleanup.PacksRemoved, Fmt.Bytes(cleanup.PacksBytes))
+                    : Loc.F("{0} pacotes .7z usados foram removidos da biblioteca ({1}).", cleanup.PacksRemoved, Fmt.Bytes(cleanup.PacksBytes))) + "\n";
             }
             if (cleanup.PacksKept > 0)
             {
-                note += $"{cleanup.PacksKept} {(cleanup.PacksKept == 1 ? "pacote .7z usado foi mantido" : "pacotes .7z usados foram mantidos")} na biblioteca para uso offline ({Fmt.Bytes(cleanup.PacksKeptBytes)}).\n";
+                note += (cleanup.PacksKept == 1
+                    ? Loc.F("{0} pacote .7z usado foi mantido na biblioteca para uso offline ({1}).", cleanup.PacksKept, Fmt.Bytes(cleanup.PacksKeptBytes))
+                    : Loc.F("{0} pacotes .7z usados foram mantidos na biblioteca para uso offline ({1}).", cleanup.PacksKept, Fmt.Bytes(cleanup.PacksKeptBytes))) + "\n";
             }
             int left = res.InstalledPacks.Count - cleanup.PacksRemoved - cleanup.PacksKept;
             if (left > 0)
             {
-                note += $"{left} {(left == 1 ? "pacote da biblioteca não pôde ser apagado" : "pacotes da biblioteca não puderam ser apagados")}{(cleanup.PacksError.Length > 0 ? " (" + cleanup.PacksError + ")" : "")}.\n";
+                note += (left == 1
+                    ? Loc.F("{0} pacote da biblioteca não pôde ser apagado{1}.", left, cleanup.PacksError.Length > 0 ? " (" + cleanup.PacksError + ")" : "")
+                    : Loc.F("{0} pacotes da biblioteca não puderam ser apagados{1}.", left, cleanup.PacksError.Length > 0 ? " (" + cleanup.PacksError + ")" : "")) + "\n";
             }
-            note += $"Temporários, índices e registros da instalação foram apagados ({Fmt.Bytes(cleanup.ProgramDataBytes)}).\n";
-            note += "Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente.";
+            note += Loc.F("Temporários, índices e registros da instalação foram apagados ({0}).", Fmt.Bytes(cleanup.ProgramDataBytes)) + "\n";
+            note += Loc.T("Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente.");
         }
         else
         {
-            note += "Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente. Detalhes em C:\\ProgramData\\LimpaApp\\logs";
+            note += Loc.T("Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente.") + " " + Loc.T("Detalhes em C:\\ProgramData\\LimpaApp\\logs");
         }
         DoneQuarantine.Visibility = Visibility.Visible;
         DoneQuarantine.Text = note;
@@ -1101,14 +1114,14 @@ public partial class MainWindow : Window
     private async void BtnDrvFromFolder_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Escolha a pasta com os drivers — ela será apagada após a instalação" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Escolha a pasta com os drivers — ela será apagada após a instalação") };
         if (dlg.ShowDialog(this) != true) return;
         string folder = dlg.FolderName;
         _busy = true;
         ShowOverlay(BusyCard);
-        BusyTitle.Text = "Instalando drivers da pasta";
-        BusyNote.Text = "O Windows analisa todas as INF da pasta e subpastas e instala os drivers compatíveis com os dispositivos deste PC. Se tudo der certo, a pasta usada é apagada no final.";
-        SetBusyStatus("Instalando drivers da pasta (pode demorar)...");
+        BusyTitle.Text = Loc.T("Instalando drivers da pasta");
+        BusyNote.Text = Loc.T("O Windows analisa todas as INF da pasta e subpastas e instala os drivers compatíveis com os dispositivos deste PC. Se tudo der certo, a pasta usada é apagada no final.");
+        SetBusyStatus(Loc.T("Instalando drivers da pasta (pode demorar)..."));
         StartElapsed();
         try
         {
@@ -1117,7 +1130,7 @@ public partial class MainWindow : Window
             DriverCleanupResult cleanup = new();
             if (ok)
             {
-                SetBusyStatus("Apagando pacotes usados e registros temporários...");
+                SetBusyStatus(Loc.T("Apagando pacotes usados e registros temporários..."));
                 cleanup = await DriverService.CleanupAfterFolderInstallAsync(folder, _drvLib?.Root ?? DriverService.LoadSavedLibrary()?.Root);
             }
             StopElapsed();
@@ -1126,23 +1139,25 @@ public partial class MainWindow : Window
             {
                 string note = msg;
                 if (cleanup.FolderRemoved && cleanup.FolderFiles > 0)
-                    note += $"\nPacotes usados apagados: {cleanup.FolderFiles} {(cleanup.FolderFiles == 1 ? "arquivo" : "arquivos")} ({Fmt.Bytes(cleanup.FolderBytes)}) — pasta {cleanup.Folder} removida.";
+                    note += "\n" + (cleanup.FolderFiles == 1
+                        ? Loc.F("Pacotes usados apagados: {0} arquivo ({1}) — pasta {2} removida.", cleanup.FolderFiles, Fmt.Bytes(cleanup.FolderBytes), cleanup.Folder)
+                        : Loc.F("Pacotes usados apagados: {0} arquivos ({1}) — pasta {2} removida.", cleanup.FolderFiles, Fmt.Bytes(cleanup.FolderBytes), cleanup.Folder));
                 else if (cleanup.FolderRemoved)
-                    note += "\nA pasta de drivers não tinha mais arquivos.";
+                    note += "\n" + Loc.T("A pasta de drivers não tinha mais arquivos.");
                 else if (cleanup.FolderError.Length > 0)
-                    note += "\nA pasta não foi apagada: " + cleanup.FolderError + ".";
+                    note += "\n" + Loc.F("A pasta não foi apagada: {0}.", cleanup.FolderError);
                 if (cleanup.TempLeftovers > 0 || cleanup.ProgramDataBytes > 0)
-                    note += $"\nTemporários, índices e registros da instalação foram apagados ({Fmt.Bytes(cleanup.ProgramDataBytes)}).";
+                    note += "\n" + Loc.F("Temporários, índices e registros da instalação foram apagados ({0}).", Fmt.Bytes(cleanup.ProgramDataBytes));
                 ConfigureDoneDefaults();
-                DoneTitle.Text = "Pasta processada";
+                DoneTitle.Text = Loc.T("Pasta processada");
                 DoneSubtitle.Text = cleanup.FolderRemoved
-                    ? "O Windows instalou os drivers compatíveis e os pacotes usados foram apagados."
-                    : "O Windows instalou os drivers compatíveis encontrados na pasta.";
+                    ? Loc.T("O Windows instalou os drivers compatíveis e os pacotes usados foram apagados.")
+                    : Loc.T("O Windows instalou os drivers compatíveis encontrados na pasta.");
                 DoneStatsPanel.Visibility = Visibility.Visible;
                 DoneCol2.Visibility = Visibility.Collapsed;
                 DoneCol3.Visibility = Visibility.Collapsed;
                 DoneRemoved.Text = infs.ToString();
-                DoneLbl1.Text = infs == 1 ? "arquivo INF processado" : "arquivos INF processados";
+                DoneLbl1.Text = infs == 1 ? Loc.T("arquivo INF processado") : Loc.T("arquivos INF processados");
                 DoneQuarantine.Visibility = Visibility.Visible;
                 DoneQuarantine.Text = note;
                 BtnDoneOpenQ.Visibility = Visibility.Collapsed;
@@ -1151,7 +1166,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                ShowDoneInfo("Não foi possível instalar", msg);
+                ShowDoneInfo(Loc.T("Não foi possível instalar"), msg);
             }
         }
         catch (Exception ex)
@@ -1159,7 +1174,7 @@ public partial class MainWindow : Window
             Logger.Log("drivers folder: " + ex);
             StopElapsed();
             _busy = false;
-            ShowDoneInfo("Algo não saiu como esperado", "Ocorreu um erro durante a instalação: " + ex.Message);
+            ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro durante a instalação: {0}", ex.Message));
         }
     }
 
@@ -1170,9 +1185,9 @@ public partial class MainWindow : Window
         if (_busy) return;
         _busy = true;
         ShowOverlay(BusyCard);
-        BusyTitle.Text = "Buscando drivers na internet";
-        BusyNote.Text = "O LimpaApp consulta o Windows Update (Microsoft) e baixa somente os drivers que faltam para os dispositivos deste computador. Nada é baixado de sites de terceiros.";
-        SetBusyStatus("Procurando drivers no Windows Update...");
+        BusyTitle.Text = Loc.T("Buscando drivers na internet");
+        BusyNote.Text = Loc.T("O LimpaApp consulta o Windows Update (Microsoft) e baixa somente os drivers que faltam para os dispositivos deste computador. Nada é baixado de sites de terceiros.");
+        SetBusyStatus(Loc.T("Procurando drivers no Windows Update..."));
         StartElapsed();
         try
         {
@@ -1181,26 +1196,26 @@ public partial class MainWindow : Window
             {
                 StopElapsed();
                 _busy = false;
-                ShowDoneInfo("Não foi possível buscar drivers online", search.Error);
+                ShowDoneInfo(Loc.T("Não foi possível buscar drivers online"), search.Error);
                 return;
             }
             if (search.Items.Count == 0)
             {
-                SetBusyStatus("Apagando arquivos temporários...");
+                SetBusyStatus(Loc.T("Apagando arquivos temporários..."));
                 var cleanup = await Task.Run(() => DriverService.CleanupAfterOnlineInstall());
                 StopElapsed();
                 _busy = false;
-                ShowDoneInfo("Nenhum driver pendente", "O Windows Update não tem drivers novos para este computador — os principais já estão instalados. Arquivos temporários apagados: " + Fmt.Bytes(cleanup.DownloadCacheBytes + cleanup.ProgramDataBytes) + ".");
+                ShowDoneInfo(Loc.T("Nenhum driver pendente"), Loc.F("O Windows Update não tem drivers novos para este computador — os principais já estão instalados. Arquivos temporários apagados: {0}.", Fmt.Bytes(cleanup.DownloadCacheBytes + cleanup.ProgramDataBytes)));
                 return;
             }
-            BusyTitle.Text = search.Items.Count == 1 ? "Baixando 1 driver do Windows Update" : $"Baixando {search.Items.Count} drivers do Windows Update";
-            BusyNote.Text = "Os drivers são baixados dos servidores da Microsoft e instalados pelo Windows. Ao final, o LimpaApp apaga os arquivos temporários do download e da instalação.";
-            SetBusyStatus("Baixando e instalando os drivers...");
+            BusyTitle.Text = search.Items.Count == 1 ? Loc.T("Baixando 1 driver do Windows Update") : Loc.F("Baixando {0} drivers do Windows Update", search.Items.Count);
+            BusyNote.Text = Loc.T("Os drivers são baixados dos servidores da Microsoft e instalados pelo Windows. Ao final, o LimpaApp apaga os arquivos temporários do download e da instalação.");
+            SetBusyStatus(Loc.T("Baixando e instalando os drivers..."));
             var prog = new Progress<string>(s => SetBusyStatus(s));
             var res = await DriverService.InstallOnlineDriversAsync(prog);
             if (res.Installed > 0 || res.Failed > 0)
             {
-                SetBusyStatus("Apagando arquivos temporários...");
+                SetBusyStatus(Loc.T("Apagando arquivos temporários..."));
                 var cleanup = await Task.Run(() => DriverService.CleanupAfterOnlineInstall());
                 if (_drvLib != null)
                 {
@@ -1213,11 +1228,11 @@ public partial class MainWindow : Window
             }
             else
             {
-                SetBusyStatus("Apagando arquivos temporários...");
+                SetBusyStatus(Loc.T("Apagando arquivos temporários..."));
                 await Task.Run(() => DriverService.CleanupAfterOnlineInstall());
                 StopElapsed();
                 _busy = false;
-                ShowDoneInfo("Não foi possível baixar os drivers", res.Error.Length > 0 ? res.Error : "O Windows Update não concluiu o download dos drivers.");
+                ShowDoneInfo(Loc.T("Não foi possível baixar os drivers"), res.Error.Length > 0 ? res.Error : Loc.T("O Windows Update não concluiu o download dos drivers."));
             }
         }
         catch (Exception ex)
@@ -1225,7 +1240,7 @@ public partial class MainWindow : Window
             Logger.Log("drivers online: " + ex);
             StopElapsed();
             _busy = false;
-            ShowDoneInfo("Algo não saiu como esperado", "Ocorreu um erro na busca online: " + ex.Message);
+            ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro na busca online: {0}", ex.Message));
         }
         finally
         {
@@ -1237,23 +1252,23 @@ public partial class MainWindow : Window
     {
         ConfigureDoneDefaults();
         bool okAll = res.Failed == 0 && res.Installed > 0;
-        DoneTitle.Text = okAll ? "Drivers online instalados!" : res.Installed > 0 ? "Instalação online concluída com falhas" : "Não foi possível instalar os drivers online";
-        DoneSubtitle.Text = $"{res.Installed} {(res.Installed == 1 ? "driver baixado da internet e instalado" : "drivers baixados da internet e instalados")}" + (res.Failed > 0 ? $"  ·  {res.Failed} com falha." : ".");
+        DoneTitle.Text = okAll ? Loc.T("Drivers online instalados!") : res.Installed > 0 ? Loc.T("Instalação online concluída com falhas") : Loc.T("Não foi possível instalar os drivers online");
+        DoneSubtitle.Text = (res.Installed == 1 ? Loc.F("{0} driver baixado da internet e instalado", res.Installed) : Loc.F("{0} drivers baixados da internet e instalados", res.Installed)) + (res.Failed > 0 ? Loc.F("  ·  {0} com falha.", res.Failed) : ".");
         DoneStatsPanel.Visibility = Visibility.Visible;
         DoneRemoved.Text = res.Installed.ToString();
-        DoneLbl1.Text = res.Installed == 1 ? "instalado" : "instalados";
+        DoneLbl1.Text = res.Installed == 1 ? Loc.T("instalado") : Loc.T("instalados");
         DoneFreed.Text = Fmt.Bytes(cleanup.DownloadCacheBytes + cleanup.ProgramDataBytes);
-        DoneLbl2.Text = "temporários apagados";
+        DoneLbl2.Text = Loc.T("temporários apagados");
         DoneCol3.Visibility = Visibility.Collapsed;
         string note = "";
         if (res.Titles.Count > 0)
-            note += "Instalados: " + string.Join("; ", res.Titles.Take(3)) + (res.Titles.Count > 3 ? "…" : "") + "\n";
+            note += Loc.T("Instalados:") + " " + string.Join("; ", res.Titles.Take(3)) + (res.Titles.Count > 3 ? "…" : "") + "\n";
         if (res.Failures.Count > 0)
-            note += "Falhas: " + string.Join("; ", res.Failures.Take(3)) + (res.Failures.Count > 3 ? "…" : "") + "\n";
-        note += $"Arquivos temporários do download apagados ({Fmt.Bytes(cleanup.DownloadCacheBytes)}) e registros da execução removidos ({Fmt.Bytes(cleanup.ProgramDataBytes)}).\n";
+            note += Loc.T("Falhas:") + " " + string.Join("; ", res.Failures.Take(3)) + (res.Failures.Count > 3 ? "…" : "") + "\n";
+        note += Loc.F("Arquivos temporários do download apagados ({0}) e registros da execução removidos ({1}).", Fmt.Bytes(cleanup.DownloadCacheBytes), Fmt.Bytes(cleanup.ProgramDataBytes)) + "\n";
         note += res.RebootRequired
-            ? "Reinicie o computador para concluir a instalação dos drivers."
-            : "Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente.";
+            ? Loc.T("Reinicie o computador para concluir a instalação dos drivers.")
+            : Loc.T("Se algum dispositivo continuar com problema, reinicie o computador e verifique novamente.");
         DoneQuarantine.Visibility = Visibility.Visible;
         DoneQuarantine.Text = note;
         BtnDoneOpenQ.Visibility = Visibility.Collapsed;
@@ -1263,14 +1278,14 @@ public partial class MainWindow : Window
     private async void BtnDrvExport_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Escolha a pasta de destino do backup de drivers" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Escolha a pasta de destino do backup de drivers") };
         if (dlg.ShowDialog(this) != true) return;
         string folder = dlg.FolderName;
         _busy = true;
         ShowOverlay(BusyCard);
-        BusyTitle.Text = "Exportando drivers do Windows";
-        BusyNote.Text = "O pnputil exporta para a pasta escolhida todos os pacotes de driver instalados neste PC (INF, SYS, CAT e DLL).";
-        SetBusyStatus("Exportando drivers...");
+        BusyTitle.Text = Loc.T("Exportando drivers do Windows");
+        BusyNote.Text = Loc.T("O pnputil exporta para a pasta escolhida todos os pacotes de driver instalados neste PC (INF, SYS, CAT e DLL).");
+        SetBusyStatus(Loc.T("Exportando drivers..."));
         StartElapsed();
         try
         {
@@ -1280,23 +1295,23 @@ public partial class MainWindow : Window
             if (ok)
             {
                 ConfigureDoneDefaults();
-                DoneTitle.Text = "Backup de drivers concluído";
-                DoneSubtitle.Text = "Guarde esta pasta: em uma formatação, use “Instalar drivers de uma pasta” ou aponte o Windows para ela.";
+                DoneTitle.Text = Loc.T("Backup de drivers concluído");
+                DoneSubtitle.Text = Loc.T("Guarde esta pasta: em uma formatação, use “Instalar drivers de uma pasta” ou aponte o Windows para ela.");
                 DoneStatsPanel.Visibility = Visibility.Visible;
                 DoneCol2.Visibility = Visibility.Collapsed;
                 DoneCol3.Visibility = Visibility.Collapsed;
                 DoneRemoved.Text = count.ToString();
-                DoneLbl1.Text = count == 1 ? "pacote exportado" : "pacotes exportados";
+                DoneLbl1.Text = count == 1 ? Loc.T("pacote exportado") : Loc.T("pacotes exportados");
                 DoneQuarantine.Visibility = Visibility.Visible;
-                DoneQuarantine.Text = "Destino: " + folder;
+                DoneQuarantine.Text = Loc.F("Destino: {0}", folder);
                 BtnDoneOpenQ.Visibility = Visibility.Visible;
-                BtnDoneOpenQ.Content = "Abrir pasta";
+                BtnDoneOpenQ.Content = Loc.T("Abrir pasta");
                 _lastQuarantine = folder;
                 ShowOverlay(DoneCard);
             }
             else
             {
-                ShowDoneInfo("Não foi possível exportar", msg);
+                ShowDoneInfo(Loc.T("Não foi possível exportar"), msg);
             }
         }
         catch (Exception ex)
@@ -1304,7 +1319,7 @@ public partial class MainWindow : Window
             Logger.Log("drivers export: " + ex);
             StopElapsed();
             _busy = false;
-            ShowDoneInfo("Algo não saiu como esperado", "Ocorreu um erro durante a exportação: " + ex.Message);
+            ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro durante a exportação: {0}", ex.Message));
         }
     }
 }

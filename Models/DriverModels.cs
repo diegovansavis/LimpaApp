@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using LimpaApp.Services;
 
 namespace LimpaApp.Models;
 
@@ -27,7 +28,7 @@ public class DriverCategoryInfo
     public string Label { get; set; } = "";
     public int Count { get; set; }
     public long SizeBytes { get; set; }
-    public string Tooltip => $"{Count} {(Count == 1 ? "pacote" : "pacotes")} · {Fmt.Bytes(SizeBytes)}";
+    public string Tooltip => (Count == 1 ? Loc.T("1 pacote") : Loc.F("{0} pacotes", Count)) + " · " + Fmt.Bytes(SizeBytes);
 }
 
 public class ProblemDevice
@@ -68,12 +69,12 @@ public class ProblemDevice
     {
         get
         {
-            string msg = ErrorMap.TryGetValue(ErrorCode, out var m) ? m : "erro de funcionamento";
-            return $"Código {ErrorCode}: {msg}";
+            string msg = ErrorMap.TryGetValue(ErrorCode, out var m) ? Loc.T(m) : Loc.T("erro de funcionamento");
+            return Loc.F("Código {0}: {1}", ErrorCode, msg);
         }
     }
 
-    public string ClassText => string.IsNullOrWhiteSpace(PnpClass) ? "Classe desconhecida" : PnpClass;
+    public string ClassText => string.IsNullOrWhiteSpace(PnpClass) ? Loc.T("Classe desconhecida") : PnpClass;
 
     public string MetaLine => string.IsNullOrWhiteSpace(Manufacturer) ? ClassText : $"{ClassText} · {Manufacturer.Trim()}";
 
@@ -110,8 +111,8 @@ public class DriverUpdateItem : INotifyPropertyChanged
     }
 
     public bool IsUpdate => !string.IsNullOrWhiteSpace(InstalledVersion) && !string.IsNullOrWhiteSpace(InstalledInf) && !InstalledInf.StartsWith("—", StringComparison.Ordinal);
-    public bool HasProblem => DeviceStatus.Contains("Problema", StringComparison.OrdinalIgnoreCase) || DeviceStatus.Contains("problem", StringComparison.OrdinalIgnoreCase);
-    public string Kind => IsUpdate ? "Atualização" : "Ausente";
+    public bool HasProblem => DeviceStatus.Contains("problem", StringComparison.OrdinalIgnoreCase) || DeviceStatus.Contains("problema", StringComparison.OrdinalIgnoreCase);
+    public string Kind => IsUpdate ? Loc.T("Atualização") : Loc.T("Ausente");
     public string PackName => AvailablePack.Contains('\\') ? AvailablePack[(AvailablePack.LastIndexOf('\\') + 1)..] : AvailablePack;
 
     public string VersionLine
@@ -131,7 +132,7 @@ public class DriverUpdateItem : INotifyPropertyChanged
             var parts = new List<string>(4);
             if (!string.IsNullOrWhiteSpace(AvailableProvider)) parts.Add(AvailableProvider.Trim());
             if (!string.IsNullOrWhiteSpace(AvailableName) && !string.Equals(AvailableName, DeviceName, StringComparison.OrdinalIgnoreCase)) parts.Add(AvailableName.Trim());
-            if (!string.IsNullOrWhiteSpace(PackName)) parts.Add("pacote " + PackName);
+            if (!string.IsNullOrWhiteSpace(PackName)) parts.Add(Loc.T("pacote") + " " + PackName);
             return string.Join("  ·  ", parts);
         }
     }
@@ -142,7 +143,7 @@ public class DriverUpdateItem : INotifyPropertyChanged
         {
             var parts = new List<string>(3);
             if (!string.IsNullOrWhiteSpace(DeviceClass)) parts.Add(DeviceClass.Trim());
-            if (!string.IsNullOrWhiteSpace(AvailableDate)) parts.Add("driver de " + AvailableDate);
+            if (!string.IsNullOrWhiteSpace(AvailableDate)) parts.Add(Loc.T("driver de") + " " + AvailableDate);
             if (HasProblem && !string.IsNullOrWhiteSpace(DeviceStatus)) parts.Add(DeviceStatus.Trim());
             return string.Join("  ·  ", parts);
         }

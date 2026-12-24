@@ -13,7 +13,7 @@ public partial class App : System.Windows.Application
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         try { Services.Logger.Log("ERRO NAO TRATADO: " + e.Exception); } catch { }
-        MessageBox.Show("Ocorreu um erro inesperado:\n\n" + e.Exception.Message, "LimpaApp", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Services.Loc.T("Ocorreu um erro inesperado:") + "\n\n" + e.Exception.Message, "LimpaApp", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

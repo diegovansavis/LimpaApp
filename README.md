@@ -4,7 +4,7 @@
 
 <p align="center"><b>Desinstalação profunda, limpeza de temporários e drivers do PC — tudo num só programa.</b><br>
 Remove programas por completo (com quarentena restaurável e revisão de sobras), limpa temporários e Lixeira e cuida dos drivers usando biblioteca offline ou Windows Update.<br>
-Grátis, em <b>português</b>, para Windows 10 e 11 (64 bits).</p>
+Grátis, em <b>português, inglês e espanhol</b> (detecta o idioma do Windows), para Windows 10 e 11 (64 bits).</p>
 
 <p align="center">
 <a href="../../releases/latest/download/LimpaApp-Setup-1.0.0.exe"><b>⬇ Baixar o instalador</b></a> ·
@@ -37,7 +37,8 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 - **Biblioteca completa para levar a qualquer PC** — "Baixar biblioteca completa…" baixa todos os pacotes do SDI pelo torrent oficial (~50 GB, pode levar horas, dá para cancelar) para uma pasta sua, útil para instalar drivers offline em outros PCs ou depois de formatar.
 - **Windows Update** — "Baixar da internet" consulta o Windows Update Agent e instala apenas os drivers que faltam, apagando o cache de download depois.
 - **Ferramentas de técnico** — instalar todas as INF de uma pasta (apaga a pasta ao concluir com êxito) e exportar os drivers deste PC com o `pnputil`.
-- **Instalador em português com tutorial** — o instalador mostra o guia rápido como primeira página, instala o tutorial no Menu Iniciar e cria atalhos para abrir, ler o tutorial e desinstalar.
+- **Três idiomas, automático** — o instalador e o programa reconhecem o idioma do Windows: português (Brasil), inglês ou espanhol; outros idiomas usam o inglês.
+- **Instalador com tutorial** — o instalador mostra o guia rápido como primeira página, instala o tutorial no Menu Iniciar e cria atalhos para abrir, ler o tutorial e desinstalar.
 
 ## Como usar
 
@@ -131,7 +132,7 @@ Get-FileHash .\LimpaApp-Setup-1.0.0.exe -Algorithm SHA256
 
 ## Para desenvolvedores
 
-Aplicativo **WPF em C# (.NET 10)**, executável único autocontido (`win-x64`), com instalador feito em **Inno Setup 6** (português do Brasil).
+Aplicativo **WPF em C# (.NET 10)**, executável único autocontido (`win-x64`), com instalador feito em **Inno Setup 6** (português do Brasil, inglês e espanhol).
 
 ```
 LimpaApp/
@@ -139,6 +140,7 @@ LimpaApp/
   MainWindow.xaml / .xaml.cs      interface das abas Programas e Drivers e overlays (revisão, quarentena, download)
   Models/                         AppInfo, DriverModels, LeftoverItem
   Services/
+    Loc.cs / LocStrings.cs        detecção do idioma do Windows e traduções (PT, EN, ES)
     ProgramScanner.cs             lê os programas instalados do registro
     UninstallService.cs           executa o desinstalador oficial (normal ou silencioso)
     LeftoverScanner.cs            procura pastas, registro, serviços, tarefas, inicialização e temporários
@@ -149,8 +151,10 @@ LimpaApp/
     Logger.cs / NativeMethods.cs / ShellUtil.cs / IconLoader.cs / TextUtil.cs
   Assets/app.ico                  ícone do aplicativo
   Installer/
-    LimpaApp.iss                  script do instalador (Inno Setup, PT-BR, página de tutorial)
-    TUTORIAL.txt                  guia rápido mostrado no instalador e instalado em doc/
+    LimpaApp.iss                  script do instalador (Inno Setup, PT/EN/ES, página de tutorial)
+    TUTORIAL.txt                  guia rápido em português (usado no instalador e instalado em doc/)
+    TUTORIAL.en.txt               guia rápido em inglês
+    TUTORIAL.es.txt               guia rápido em espanhol
     build-installer.ps1           publica o exe single-file e compila o instalador
   docs/                           imagens usadas neste README
 ```

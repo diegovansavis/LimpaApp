@@ -1,0 +1,81 @@
+﻿LIMPAAPP 1.0.0 - QUICK USER GUIDE
+=================================
+
+What is LimpaApp?
+-----------------
+LimpaApp is a Windows utility that helps you remove programs completely,
+clean temporary files and manage the computer's drivers. When it opens, it
+asks for administrator permission (UAC), because it needs to remove files,
+registry keys and services and to install drivers.
+
+The program has two tabs at the top: "Programs" and "Drivers".
+
+
+PROGRAMS TAB
+------------
+Lists every installed program. Use the search, the sorting (Name, Size,
+Install date) and click a program to see details: publisher, version,
+location, registry keys and the "Open install folder" button.
+
+- "Uninstall normally": opens the program's own uninstaller, like in Control
+  Panel. Recommended for a common removal.
+
+- "Uninstall and clean everything": removes the program completely.
+  1. Creates a Windows restore point (it may take a while).
+  2. Ends processes related to the program.
+  3. Runs the official uninstaller in silent mode.
+  4. Searches for leftovers: folders, registry keys, services, scheduled
+     tasks and temporary files.
+  5. Opens the "Review leftovers" screen: you choose what to remove. Nothing
+     is deleted without your confirmation.
+  6. Removed files go to quarantine in C:\ProgramData\LimpaApp\Quarantine
+     (use "Open quarantine" to view it) and registry keys, services and
+     tasks are exported before being deleted.
+
+- "Clean temp files and Recycle Bin": shows how much space will be freed
+  before removing. You choose whether to empty the Recycle Bin too.
+
+
+DRIVERS TAB
+-----------
+- "Offline library": shows the driver packages stored in a folder with SDI
+  (Snappy Driver Installer). "Change folder..." switches the library used;
+  "Open folder" opens that folder in Explorer.
+
+- "Check drivers": compares this computer's devices with the offline library
+  and lists the drivers that can be updated. Nothing is downloaded from the
+  internet in this step.
+
+- "Install selected": installs the checked drivers using the library
+  packages, without internet. The .7z packages used are only deleted when
+  the library was downloaded by LimpaApp; in your own libraries they are
+  kept for offline use.
+
+- "Download from the internet": searches for and installs the missing
+  drivers through Windows Update. Requires internet.
+
+- "Download full library...": downloads all SDI driver packages through the
+  official torrent (about 50 GB; it may take hours) to a folder of your
+  choice. Once that folder is ready, you can update drivers on any PC
+  without internet. You can cancel: partial packages are deleted.
+
+- "Install drivers from a folder...": installs every INF from a folder
+  (useful right after formatting the PC). When it succeeds, the folder used
+  is deleted.
+
+- "Export this PC's drivers...": backs up the drivers installed in Windows
+  to a chosen folder (uses pnputil), to reinstall later.
+
+
+IMPORTANT TIPS
+--------------
+- "Uninstall and clean everything" changes the system. Use the restore point
+  and review the leftovers before confirming the removal.
+- LimpaApp sends nothing to the internet, except in the download features:
+  "Download from the internet", "Download full library..." (and the
+  download of SDI itself when needed).
+- Operation records and logs are stored in C:\ProgramData\LimpaApp\logs.
+- This guide is also in the Start Menu under "LimpaApp > LimpaApp Tutorial".
+- To uninstall LimpaApp: Settings > Apps > Installed apps > LimpaApp >
+  Uninstall, or the Start Menu shortcut. Uninstalling LimpaApp does not
+  delete the quarantine or the logs.

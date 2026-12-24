@@ -1,0 +1,88 @@
+﻿LIMPAAPP 1.0.0 - GUÍA RÁPIDA DEL USUARIO
+========================================
+
+¿Qué es LimpaApp?
+-----------------
+LimpaApp es una utilidad para Windows que ayuda a desinstalar programas por
+completo, limpiar archivos temporales y administrar los controladores del
+equipo. Al abrirse, pide permiso de administrador (UAC), porque necesita
+eliminar archivos, claves de registro y servicios e instalar controladores.
+
+El programa tiene dos pestañas en la parte superior: "Programas" y
+"Controladores".
+
+
+PESTAÑA PROGRAMAS
+-----------------
+Muestra todos los programas instalados. Usa la búsqueda, el orden (Nombre,
+Tamaño, Fecha de instalación) y haz clic en un programa para ver los
+detalles: fabricante, versión, ubicación, claves de registro y el botón
+"Abrir carpeta de instalación".
+
+- "Desinstalar normalmente": abre el desinstalador del propio programa, como
+  en el Panel de control. Recomendado para una eliminación común.
+
+- "Desinstalar y limpiar todo": elimina el programa por completo.
+  1. Crea un punto de restauración de Windows (puede tardar un poco).
+  2. Cierra los procesos relacionados con el programa.
+  3. Ejecuta el desinstalador oficial en modo silencioso.
+  4. Busca restos: carpetas, claves de registro, servicios, tareas
+     programadas y archivos temporales.
+  5. Abre la pantalla "Revisar restos": tú eliges qué eliminar. No se borra
+     nada sin tu confirmación.
+  6. Los archivos eliminados van a la cuarentena en
+     C:\ProgramData\LimpaApp\Quarantine (usa "Abrir cuarentena" para verla) y
+     el registro, los servicios y las tareas se exportan antes de eliminarse.
+
+- "Limpiar temporales y Papelera": muestra cuánto espacio se liberará antes
+  de eliminar. Tú eliges si también quieres vaciar la Papelera.
+
+
+PESTAÑA CONTROLADORES
+---------------------
+- "Biblioteca sin conexión": muestra los paquetes de controladores guardados
+  en una carpeta con SDI (Snappy Driver Installer). "Cambiar carpeta..."
+  cambia la biblioteca usada; "Abrir carpeta" abre esa carpeta en el
+  Explorador.
+
+- "Comprobar controladores": compara los dispositivos de este equipo con la
+  biblioteca sin conexión y lista los controladores que se pueden
+  actualizar. En este paso no se descarga nada de internet.
+
+- "Instalar seleccionados": instala los controladores marcados usando los
+  paquetes de la biblioteca, sin internet. Los paquetes .7z usados solo se
+  eliminan cuando la biblioteca fue descargada por LimpaApp; en bibliotecas
+  propias se guardan para uso sin conexión.
+
+- "Descargar de internet": busca e instala los controladores que faltan por
+  Windows Update. Requiere internet.
+
+- "Descargar biblioteca completa...": descarga todos los paquetes de
+  controladores del SDI por el torrent oficial (unos 50 GB; puede tardar
+  horas) en una carpeta que elijas. Cuando esa carpeta esté lista, se pueden
+  actualizar controladores de cualquier PC sin internet. Se puede cancelar:
+  los paquetes parciales se eliminan.
+
+- "Instalar controladores de una carpeta...": instala todos los INF de una
+  carpeta (útil justo después de formatear el PC). Al terminar con éxito, la
+  carpeta usada se elimina.
+
+- "Exportar controladores de este PC...": hace una copia de seguridad de los
+  controladores instalados en Windows a una carpeta elegida (usa pnputil),
+  para reinstalarlos después.
+
+
+CONSEJOS IMPORTANTES
+--------------------
+- "Desinstalar y limpiar todo" modifica el sistema. Usa el punto de
+  restauración y revisa los restos antes de confirmar la eliminación.
+- LimpaApp no envía nada a internet, excepto en las funciones de descarga:
+  "Descargar de internet", "Descargar biblioteca completa..." (y la descarga
+  del propio SDI cuando sea necesario).
+- Los registros y logs de las operaciones se guardan en
+  C:\ProgramData\LimpaApp\logs.
+- Esta guía también está en el Menú Inicio en "LimpaApp > Tutorial de
+  LimpaApp".
+- Para desinstalar LimpaApp: Configuración > Aplicaciones > Aplicaciones
+  instaladas > LimpaApp > Desinstalar, o el acceso directo del Menú Inicio.
+  Desinstalar LimpaApp no borra la cuarentena ni los logs.

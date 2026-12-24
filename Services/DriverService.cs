@@ -266,7 +266,7 @@ public static class DriverService
     {
         return lib.Packs
             .GroupBy(p => p.Category)
-            .Select(g => new DriverCategoryInfo { Label = g.Key, Count = g.Count(), SizeBytes = g.Sum(p => p.SizeBytes) })
+            .Select(g => new DriverCategoryInfo { Label = Loc.T(g.Key), Count = g.Count(), SizeBytes = g.Sum(p => p.SizeBytes) })
             .OrderBy(g => CatIndex(g.Label)).ThenBy(g => g.Label)
             .ToList();
     }
@@ -274,6 +274,11 @@ public static class DriverService
     private static int CatIndex(string label)
     {
         int i = Array.IndexOf(CategoryOrder, label);
+        if (i < 0)
+        {
+            int j = Array.IndexOf(CategoryOrder, Loc.T(label));
+            if (j >= 0) return j;
+        }
         return i < 0 ? int.MaxValue : i;
     }
 
@@ -296,13 +301,13 @@ public static class DriverService
                 StandardErrorEncoding = Utf8NoBom
             };
             using var p = Process.Start(psi);
-            if (p == null) return (-1, "não foi possível iniciar o processo");
+            if (p == null) return (-1, Loc.T("não foi possível iniciar o processo"));
             var so = p.StandardOutput.ReadToEndAsync();
             var se = p.StandardError.ReadToEndAsync();
             if (!p.WaitForExit(timeoutMs))
             {
                 try { p.Kill(true); } catch { }
-                return (-2, "Tempo esgotado.");
+                return (-2, Loc.T("Tempo esgotado."));
             }
             string all = (so.Result + "\n" + se.Result).Trim();
             return (p.ExitCode, all);
@@ -335,7 +340,7 @@ public static class DriverService
                 t.Contains("não foi possível", StringComparison.OrdinalIgnoreCase) || t.Contains("não pôde", StringComparison.OrdinalIgnoreCase))
                 return OneLine(t, 160);
         }
-        return "código " + exit;
+        return Loc.T("código") + " " + exit;
     }
 
     // ================= Dispositivos =================
@@ -357,7 +362,7 @@ public static class DriverService
             int jb = outp.IndexOf(":LBEND", StringComparison.Ordinal);
             if (ex != 0 || ja < 0 || jb <= ja)
             {
-                info.Error = "código " + ex;
+                info.Error = Loc.T("código") + " " + ex;
                 return info;
             }
             string json = outp.Substring(ja + 7, jb - ja - 7);
@@ -469,7 +474,7 @@ public static class DriverService
         {
             Logger.StartSession("drivers-scan");
             Logger.Log($"biblioteca: {lib.Root} | engine: {lib.EnginePath} | pacotes: {lib.PackCount}");
-            progress?.Report("Preparando o índice de drivers...");
+            progress?.Report(Loc.T("Preparando o índice de drivers..."));
             Directory.CreateDirectory(IndexDir);
             Directory.CreateDirectory(LogDir);
             Directory.CreateDirectory(TxtDir);
@@ -478,12 +483,12 @@ public static class DriverService
 
             var before = new HashSet<string>(Directory.GetFiles(LogDir, "*_log.txt").Select(f => Path.GetFileName(f) ?? ""), StringComparer.OrdinalIgnoreCase);
             string args = $"-cfg:\"{CfgPath}\" -preservecfg -log_dir:{LogDir} -index_dir:{IndexDir} -output_dir:{TxtDir} -nogui";
-            progress?.Report("Analisando dispositivos e drivers disponíveis...");
+            progress?.Report(Loc.T("Analisando dispositivos e drivers disponíveis..."));
             var (ex, outp) = Run(lib.EnginePath, args, 180000, lib.Root);
             Logger.Log($"sdi scan exit={ex} {OneLine(outp, 300)}");
             if (ex != 0)
             {
-                res.Error = $"o mecanismo de análise retornou código {ex}" + (outp.Length > 0 ? $" ({OneLine(outp, 120)})" : "");
+                res.Error = Loc.F("o mecanismo de análise retornou código {0}{1}", ex, outp.Length > 0 ? $" ({OneLine(outp, 120)})" : "");
                 return res;
             }
             string? log = Directory.GetFiles(LogDir, "*_log.txt")
@@ -492,7 +497,7 @@ public static class DriverService
                 .OrderByDescending(fi => fi.LastWriteTimeUtc)
                 .Select(fi => fi.FullName)
                 .FirstOrDefault();
-            if (log == null) { res.Error = "o mecanismo de análise não gerou o arquivo de log"; return res; }
+            if (log == null) { res.Error = Loc.T("o mecanismo de análise não gerou o arquivo de log"); return res; }
             Logger.Log("log de analise: " + log);
             ParseManagerLog(log, res);
             Logger.Log($"drivers scan: itens={res.Items.Count} devices={res.Devices} hwids={res.Hwids} erro='{res.Error}'");
@@ -523,7 +528,7 @@ public static class DriverService
         int end = text.IndexOf("}manager_print", StringComparison.Ordinal);
         if (start < 0 || end < 0 || end <= start)
         {
-            res.Error = "a análise não foi concluída pelo mecanismo (log incompleto)";
+            res.Error = Loc.T("a análise não foi concluída pelo mecanismo (log incompleto)");
             return;
         }
 
@@ -611,17 +616,17 @@ public static class DriverService
         {
             int k = s.LastIndexOf(':');
             string code = k >= 0 ? s[(k + 1)..].Trim() : "";
-            return "Problema no dispositivo (código " + code + ")";
+            return Loc.F("Problema no dispositivo (código {0})", code);
         }
-        if (s.Equals("Driver is running", StringComparison.OrdinalIgnoreCase)) return "Funcionando";
+        if (s.Equals("Driver is running", StringComparison.OrdinalIgnoreCase)) return Loc.T("Funcionando");
         return s;
     }
 
     private static string TranslateReason(string s)
     {
-        if (s.StartsWith("Updated driver available", StringComparison.OrdinalIgnoreCase)) return "Atualização disponível";
-        if (s.Contains("not installed", StringComparison.OrdinalIgnoreCase)) return "Driver ausente";
-        if (s.StartsWith("Driver available", StringComparison.OrdinalIgnoreCase)) return "Driver disponível";
+        if (s.StartsWith("Updated driver available", StringComparison.OrdinalIgnoreCase)) return Loc.T("Atualização disponível");
+        if (s.Contains("not installed", StringComparison.OrdinalIgnoreCase)) return Loc.T("Driver ausente");
+        if (s.StartsWith("Driver available", StringComparison.OrdinalIgnoreCase)) return Loc.T("Driver disponível");
         return s;
     }
 
@@ -648,7 +653,7 @@ public static class DriverService
                 if (infRel.Length == 0 || !File.Exists(pack))
                 {
                     res.Failed++;
-                    res.Failures.Add($"{label}: pacote {packName} não encontrado na biblioteca");
+                    res.Failures.Add(Loc.F("{0}: pacote {1} não encontrado na biblioteca", label, packName));
                     Logger.Log($"[drv FALHA] {label}: pacote/INF ausente ({pack})");
                     continue;
                 }
@@ -658,18 +663,18 @@ public static class DriverService
                 Directory.CreateDirectory(tmp);
                 try
                 {
-                    progress?.Report($"Extraindo {n} de {items.Count}: {packName}...");
+                    progress?.Report(Loc.F("Extraindo {0} de {1}: {2}...", n, items.Count, packName));
                     string args = $"-7z x \"drivers\\{packName}\" -y -r -o\"{tmp}\" \"{mask}\"";
                     var (ex, outp) = Run(lib.EnginePath, args, 300000, lib.Root);
                     string infFull = Path.Combine(tmp, infRel);
                     if (ex != 0 || !File.Exists(infFull))
                     {
                         res.Failed++;
-                        res.Failures.Add($"{label}: falha ao extrair o driver do pacote (código {ex})");
+                        res.Failures.Add(Loc.F("{0}: falha ao extrair o driver do pacote (código {1})", label, ex));
                         Logger.Log($"[drv FALHA] {label}: extracao exit={ex} mask='{mask}' {OneLine(outp, 200)}");
                         continue;
                     }
-                    progress?.Report($"Instalando {n} de {items.Count}: {label}...");
+                    progress?.Report(Loc.F("Instalando {0} de {1}: {2}...", n, items.Count, label));
                     var (pex, pout) = RunPnpUtil($"/add-driver \"{infFull}\" /install", 300000);
                     bool ok = pex == 0;
                     Logger.Log($"[drv {(ok ? "OK" : "FALHA")}] {label} | {packName} | {infRel} | exit={pex} | {OneLine(pout, 300)}");
@@ -695,7 +700,7 @@ public static class DriverService
         }
         if (res.Installed > 0)
         {
-            progress?.Report("Procurando alterações de hardware...");
+            progress?.Report(Loc.T("Procurando alterações de hardware..."));
             try { RunPnpUtil("/scan-devices", 60000); } catch { }
         }
         Logger.Log($"drivers install: instalados={res.Installed} falhas={res.Failed}");
@@ -727,15 +732,17 @@ public static class DriverService
             Logger.Log("instalar de pasta: " + folder);
             int infs = 0;
             try { infs = Directory.GetFiles(folder, "*.inf", SearchOption.AllDirectories).Length; } catch { }
-            progress?.Report("Instalando drivers da pasta (pode demorar)...");
+            progress?.Report(Loc.T("Instalando drivers da pasta (pode demorar)..."));
             var (ex, outp) = RunPnpUtil($"/add-driver \"{folder.TrimEnd('\\')}\\*.inf\" /subdirs /install", 600000);
             if (ex == 0) RunPnpUtil("/scan-devices", 60000);
             int okCount = Regex.Matches(outp, "com êxito|successfully", RegexOptions.IgnoreCase).Count;
             Logger.Log($"install folder exit={ex} infs={infs} ok={okCount} {OneLine(outp, 500)}");
             bool ok = ex == 0;
+            string infPart = infs == 1 ? Loc.F("1 arquivo INF processado", infs) : Loc.F("{0} arquivos INF processados", infs);
+            string drvPart = okCount == 1 ? Loc.F("1 driver instalado", okCount) : Loc.F("{0} drivers instalados", okCount);
             string msg = ok
-                ? $"{infs} {(infs == 1 ? "arquivo INF processado" : "arquivos INF processados")}  ·  {okCount} {(okCount == 1 ? "driver instalado" : "drivers instalados")}."
-                : $"pnputil retornou {ex}: " + FirstErrorLine(outp, ex);
+                ? infPart + "  ·  " + drvPart + "."
+                : Loc.F("pnputil retornou {0}: {1}", ex, FirstErrorLine(outp, ex));
             return (ok, msg, infs);
         });
 
@@ -746,15 +753,15 @@ public static class DriverService
             Logger.Log("exportar drivers para: " + folder);
             int before = 0, after = 0;
             try { Directory.CreateDirectory(folder); before = Directory.GetDirectories(folder).Length; } catch { }
-            progress?.Report("Exportando drivers do Windows...");
+            progress?.Report(Loc.T("Exportando drivers do Windows..."));
             var (ex, outp) = RunPnpUtil($"/export-driver * \"{folder.TrimEnd('\\')}\"", 300000);
             try { after = Directory.GetDirectories(folder).Length; } catch { }
             int added = Math.Max(0, after - before);
             bool ok = ex == 0;
             Logger.Log($"export exit={ex} pastas antes={before} depois={after} {OneLine(outp, 300)}");
             string msg = ok
-                ? $"{added} {(added == 1 ? "pacote de driver exportado" : "pacotes de driver exportados")}."
-                : $"pnputil retornou {ex}: " + FirstErrorLine(outp, ex);
+                ? (added == 1 ? Loc.F("1 pacote de driver exportado", added) : Loc.F("{0} pacotes de driver exportados", added)) + "."
+                : Loc.F("pnputil retornou {0}: {1}", ex, FirstErrorLine(outp, ex));
             return (ok, added, msg);
         });
 
@@ -984,7 +991,7 @@ public static class DriverService
             string full = Path.GetFullPath(folder).TrimEnd('\\');
             if (IsUnsafeToDeleteFolder(full, libraryRoot))
             {
-                c.FolderError = "a pasta fica em um local protegido e não pode ser apagada por segurança";
+                c.FolderError = Loc.T("a pasta fica em um local protegido e não pode ser apagada por segurança");
             }
             else if (!Directory.Exists(full))
             {
@@ -1012,7 +1019,7 @@ public static class DriverService
                 try { Directory.Delete(full, true); }
                 catch (Exception ex) { if (c.FolderError.Length == 0) c.FolderError = ex.Message; }
                 c.FolderRemoved = !Directory.Exists(full);
-                if (!c.FolderRemoved && c.FolderError.Length == 0) c.FolderError = "alguns arquivos continuam na pasta (em uso?)";
+                if (!c.FolderRemoved && c.FolderError.Length == 0) c.FolderError = Loc.T("alguns arquivos continuam na pasta (em uso?)");
             }
         }
         catch (Exception ex)
@@ -1061,7 +1068,7 @@ public static class DriverService
             m.Contains("0x80072EE7", StringComparison.OrdinalIgnoreCase) || m.Contains("0x80072EFD", StringComparison.OrdinalIgnoreCase) ||
             m.Contains("0x80072EFF", StringComparison.OrdinalIgnoreCase) || m.Contains("0x8024402F", StringComparison.OrdinalIgnoreCase) ||
             m.Contains("0x80072F8F", StringComparison.OrdinalIgnoreCase) || m.Contains("0x80072EFE", StringComparison.OrdinalIgnoreCase))
-            return "sem conexão com o Windows Update — verifique a internet e tente novamente (" + OneLine(m, 120) + ")";
+            return Loc.F("sem conexão com o Windows Update — verifique a internet e tente novamente ({0})", OneLine(m, 120));
         return OneLine(m, 200);
     }
 
@@ -1101,7 +1108,7 @@ public static class DriverService
             string? json = ExtractMarkerJson(outp);
             if (json == null)
             {
-                res.Error = ex == -2 ? "Tempo esgotado ao consultar o Windows Update." : "não foi possível consultar o Windows Update (código " + ex + ")";
+                res.Error = ex == -2 ? Loc.T("Tempo esgotado ao consultar o Windows Update.") : Loc.F("não foi possível consultar o Windows Update (código {0})", ex);
                 Logger.Log("online scan: sem resposta ex=" + ex);
                 return res;
             }
@@ -1133,7 +1140,7 @@ public static class DriverService
         try
         {
             Logger.StartSession("drivers-online");
-            progress?.Report("Baixando drivers do Windows Update...");
+            progress?.Report(Loc.T("Baixando drivers do Windows Update..."));
             string script =
                 "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
                 "try { " +
@@ -1157,7 +1164,7 @@ public static class DriverService
             string? json = ExtractMarkerJson(outp);
             if (json == null)
             {
-                res.Error = ex == -2 ? "Tempo esgotado durante o download/instalação dos drivers." : "não foi possível concluir a instalação online (código " + ex + ")";
+                res.Error = ex == -2 ? Loc.T("Tempo esgotado durante o download/instalação dos drivers.") : Loc.F("não foi possível concluir a instalação online (código {0})", ex);
                 Logger.Log("online install: sem resposta ex=" + ex);
                 return res;
             }
@@ -1291,7 +1298,7 @@ public static class DriverService
     private static string? BootstrapSdiFromWeb(string dest)
     {
         string tmp = Path.Combine(TempRoot, "sdi-boot");
-        string lastErr = "tempo esgotado";
+        string lastErr = Loc.T("tempo esgotado");
         try
         {
             TryDeleteDir(tmp);
@@ -1315,7 +1322,7 @@ public static class DriverService
                         using var fs = File.Create(file);
                         resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult().CopyTo(fs);
                     }
-                    if (new FileInfo(file).Length < 100000) { lastErr = "arquivo recebido inválido"; continue; }
+                    if (new FileInfo(file).Length < 100000) { lastErr = Loc.T("arquivo recebido inválido"); continue; }
                     if (zip) ZipFile.ExtractToDirectory(file, dest, true);
                     else
                     {
@@ -1323,7 +1330,7 @@ public static class DriverService
                         var (ex, outp) = Run(tar, $"-xf \"{file}\" -C \"{dest}\"", 300000);
                         if (ex != 0)
                         {
-                            lastErr = "falha ao extrair o pacote";
+                            lastErr = Loc.T("falha ao extrair o pacote");
                             Logger.Log($"bootstrap sdi: tar exit={ex} {OneLine(outp, 200)}");
                             continue;
                         }
@@ -1337,7 +1344,7 @@ public static class DriverService
                     Logger.Log($"bootstrap sdi ({url}): {ex.Message}");
                 }
             }
-            return "Não foi possível baixar o SDI da internet: " + OneLine(lastErr, 160) + ".";
+            return Loc.F("Não foi possível baixar o SDI da internet: {0}.", OneLine(lastErr, 160));
         }
         finally { TryDeleteDir(tmp); }
     }
@@ -1385,13 +1392,13 @@ public static class DriverService
         bool cfgWritten = false;
         try
         {
-            if (string.IsNullOrWhiteSpace(folder)) { res.Error = "Nenhuma pasta escolhida."; return res; }
+            if (string.IsNullOrWhiteSpace(folder)) { res.Error = Loc.T("Nenhuma pasta escolhida."); return res; }
             string dest = Path.GetFullPath(folder).TrimEnd('\\');
             res.Folder = dest;
             string root = (Path.GetPathRoot(dest) ?? "").TrimEnd('\\');
             if (dest.Length == 0 || string.Equals(dest, root, StringComparison.OrdinalIgnoreCase))
             {
-                res.Error = "Escolha uma pasta comum no disco (não a raiz).";
+                res.Error = Loc.T("Escolha uma pasta comum no disco (não a raiz).");
                 return res;
             }
             foreach (var sf in new[]
@@ -1403,7 +1410,7 @@ public static class DriverService
                 string g = Environment.GetFolderPath(sf).TrimEnd('\\');
                 if (g.Length > 0 && string.Equals(dest, g, StringComparison.OrdinalIgnoreCase))
                 {
-                    res.Error = "Essa pasta é protegida do Windows. Escolha uma pasta comum, como C:\\Drivers.";
+                    res.Error = Loc.T("Essa pasta é protegida do Windows. Escolha uma pasta comum, como C:\\Drivers.");
                     return res;
                 }
             }
@@ -1419,7 +1426,7 @@ public static class DriverService
             }
             if (destExists && !empty && existing == null && engine == null)
             {
-                res.Error = "A pasta escolhida não está vazia e não é uma biblioteca do SDI. Escolha uma pasta vazia ou uma biblioteca existente.";
+                res.Error = Loc.T("A pasta escolhida não está vazia e não é uma biblioteca do SDI. Escolha uma pasta vazia ou uma biblioteca existente.");
                 return res;
             }
 
@@ -1430,26 +1437,26 @@ public static class DriverService
                 long free = new DriveInfo(drvRoot).AvailableFreeSpace;
                 if (free < need)
                 {
-                    res.Error = $"Espaço insuficiente em {drvRoot}: são necessários cerca de {Fmt.Bytes(need)} livres para guardar os drivers e há apenas {Fmt.Bytes(free)}.";
+                    res.Error = Loc.F("Espaço insuficiente em {0}: são necessários cerca de {1} livres para guardar os drivers e há apenas {2}.", drvRoot, Fmt.Bytes(need), Fmt.Bytes(free));
                     return res;
                 }
             }
             catch { }
 
-            progress?.Report(new DriverDownloadProgress { Status = "Verificando a conexão com a internet..." });
+            progress?.Report(new DriverDownloadProgress { Status = Loc.T("Verificando a conexão com a internet...") });
             if (!HasInternet())
             {
-                res.Error = "Sem conexão com a internet. Conecte-se e tente novamente.";
+                res.Error = Loc.T("Sem conexão com a internet. Conecte-se e tente novamente.");
                 return res;
             }
             if (ct.IsCancellationRequested) { res.Canceled = true; return res; }
 
             try { Directory.CreateDirectory(dest); }
-            catch (Exception ex) { res.Error = "Não foi possível criar a pasta: " + ex.Message; return res; }
+            catch (Exception ex) { res.Error = Loc.F("Não foi possível criar a pasta: {0}", ex.Message); return res; }
 
             if (engine == null)
             {
-                progress?.Report(new DriverDownloadProgress { Status = "Preparando o SDI na pasta escolhida..." });
+                progress?.Report(new DriverDownloadProgress { Status = Loc.T("Preparando o SDI na pasta escolhida...") });
                 string? srcEngine = !string.IsNullOrWhiteSpace(sourceLibraryRoot) ? FindEngine(sourceLibraryRoot!) : null;
                 if (srcEngine != null)
                 {
@@ -1466,11 +1473,11 @@ public static class DriverService
                 }
                 if (engine == null)
                 {
-                    progress?.Report(new DriverDownloadProgress { Status = "Baixando o SDI (pacote mínimo) da internet..." });
+                    progress?.Report(new DriverDownloadProgress { Status = Loc.T("Baixando o SDI (pacote mínimo) da internet...") });
                     string? err = BootstrapSdiFromWeb(dest);
                     if (err != null) { res.Error = err; return res; }
                     engine = FindEngine(dest);
-                    if (engine == null) { res.Error = "O SDI não foi encontrado depois de baixado."; return res; }
+                    if (engine == null) { res.Error = Loc.T("O SDI não foi encontrado depois de baixado."); return res; }
                 }
             }
             if (ct.IsCancellationRequested) { res.Canceled = true; return res; }
@@ -1497,7 +1504,7 @@ public static class DriverService
                 File.WriteAllText(DlCfgPath, cfg);
                 cfgWritten = true;
             }
-            catch (Exception ex) { res.Error = "Não foi possível preparar a pasta: " + ex.Message; return res; }
+            catch (Exception ex) { res.Error = Loc.F("Não foi possível preparar a pasta: {0}", ex.Message); return res; }
 
             bool hadUpdateDir = Directory.Exists(updateDir);
             var preFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1516,7 +1523,7 @@ public static class DriverService
                 CreateNoWindow = true
             };
             p = Process.Start(psi);
-            if (p == null) { res.Error = "Não foi possível iniciar o SDI."; return res; }
+            if (p == null) { res.Error = Loc.T("Não foi possível iniciar o SDI."); return res; }
             Logger.Log($"download: SDI iniciado pid={p.Id} engine={Path.GetFileName(engine)}");
 
             DateTime start = DateTime.UtcNow, lastChange = start, lastReport = DateTime.MinValue;
@@ -1535,10 +1542,10 @@ public static class DriverService
                 if (downloaded != lastBytes) { lastBytes = downloaded; lastChange = now; }
 
                 string status = downloaded <= 0 && updFiles == 0
-                    ? "Consultando a lista de pacotes de drivers no servidor do SDI..."
+                    ? Loc.T("Consultando a lista de pacotes de drivers no servidor do SDI...")
                     : downloaded <= 0
-                        ? "Aguardando dados dos pacotes de drivers..."
-                        : $"Baixando pacotes de drivers… {Fmt.Bytes(downloaded)} baixados";
+                        ? Loc.T("Aguardando dados dos pacotes de drivers...")
+                        : Loc.F("Baixando pacotes de drivers… {0} baixados", Fmt.Bytes(downloaded));
                 if (status != lastStatus || (now - lastReport).TotalSeconds >= 2)
                 {
                     lastStatus = status;
@@ -1567,7 +1574,7 @@ public static class DriverService
                     res.LibraryBytes = cur.Values.Sum();
                     return res;
                 }
-                res.Error = "O download ficou sem progresso e foi interrompido. Verifique a conexão com a internet e o espaço livre no disco e tente novamente.";
+                res.Error = Loc.T("O download ficou sem progresso e foi interrompido. Verifique a conexão com a internet e o espaço livre no disco e tente novamente.");
                 return res;
             }
 
@@ -1591,7 +1598,7 @@ public static class DriverService
             {
                 if (res.DownloadedBytes > 0 || exit != 0)
                 {
-                    res.Error = $"O SDI foi encerrado sem concluir o download (código {exit}). Verifique a conexão com a internet e o espaço livre no disco.";
+                    res.Error = Loc.F("O SDI foi encerrado sem concluir o download (código {0}). Verifique a conexão com a internet e o espaço livre no disco.", exit);
                     return res;
                 }
                 res.Ok = true;
