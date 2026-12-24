@@ -1,0 +1,182 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="LimpaApp"></p>
+
+<h1 align="center">LimpaApp</h1>
+
+<p align="center"><b>Desinstalação profunda, limpeza de temporários e drivers do PC — tudo num só programa.</b><br>
+Remove programas por completo (com quarentena restaurável e revisão de sobras), limpa temporários e Lixeira e cuida dos drivers usando biblioteca offline ou Windows Update.<br>
+Grátis, em <b>português</b>, para Windows 10 e 11 (64 bits).</p>
+
+<p align="center">
+<a href="../../releases/latest"><b>⬇ Baixar o instalador</b></a> ·
+<a href="../../releases/latest">Todas as versões</a>
+</p>
+
+![Tela de programas do LimpaApp](docs/tela-programas.png)
+
+---
+
+> [!WARNING]
+> **Use por sua conta e risco.** O LimpaApp precisa de administrador (UAC) porque mexe no sistema: encerra processos, executa o desinstalador do próprio programa, remove sobras de pastas, registro, serviços, tarefas agendadas e temporários, e instala/remove drivers. O "Desinstalar e limpar tudo" cria um ponto de restauração antes e manda o que remove para uma quarentena restaurável, mas **nada é apagado sem a sua confirmação** na tela "Revisar sobras". Revise com atenção e faça backup dos seus arquivos.
+
+## O que é
+
+O LimpaApp é um utilitário para Windows que reúne, em duas abas, o que normalmente exige vários programas e idas ao Painel de Controle:
+
+- **Programas** — lista todos os programas instalados, com busca, ordenação (Nome, Tamanho, Data de instalação), detalhes de cada um e duas formas de remoção: a normal (desinstalador oficial) e a **completa**, que ainda caça e remove as sobras.
+- **Drivers** — verifica e instala drivers deste PC a partir de uma **biblioteca offline** (Snappy Driver Installer / SDI), do **Windows Update**, de uma pasta de INF ou faz backup dos drivers atuais.
+
+Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"** e o download do próprio SDI quando necessário.
+
+## Novidades da 1.0.0
+
+- **Desinstalação completa em um clique** — ponto de restauração, encerramento de processos do programa, desinstalador oficial em modo silencioso e varredura de sobras (pastas, registro, serviços, tarefas agendadas, inicialização e temporários).
+- **Revisar sobras** — antes de apagar qualquer coisa, uma tela lista tudo o que foi encontrado; você marca o que quer remover. Nada é apagado sem a sua confirmação.
+- **Quarentena restaurável** — arquivos e pastas removidos vão para `C:\ProgramData\LimpaApp\Quarantine`; chaves de registro, serviços e tarefas são exportados antes de serem excluídos. Dá para abrir a quarentena direto pelo programa.
+- **Limpeza de temporários e Lixeira** — mostra quanto espaço será liberado antes de remover, com opção de esvaziar (ou não) a Lixeira.
+- **Aba Drivers offline-first** — escaneia o PC com a biblioteca SDI (~2 s) sem baixar nada e instala só o que você marcar, extraindo o INF do pacote `.7z` e aplicando com o `pnputil`.
+- **Biblioteca completa para levar a qualquer PC** — "Baixar biblioteca completa…" baixa todos os pacotes do SDI pelo torrent oficial (~50 GB, pode levar horas, dá para cancelar) para uma pasta sua, útil para instalar drivers offline em outros PCs ou depois de formatar.
+- **Windows Update** — "Baixar da internet" consulta o Windows Update Agent e instala apenas os drivers que faltam, apagando o cache de download depois.
+- **Ferramentas de técnico** — instalar todas as INF de uma pasta (apaga a pasta ao concluir com êxito) e exportar os drivers deste PC com o `pnputil`.
+- **Instalador em português com tutorial** — o instalador mostra o guia rápido como primeira página, instala o tutorial no Menu Iniciar e cria atalhos para abrir, ler o tutorial e desinstalar.
+
+## Como usar
+
+1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.0.0.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
+2. No instalador, leia a página de **Informação** (o guia rápido) e siga em frente. Ao final, marque **"Abrir o LimpaApp agora"** se quiser abri-lo na hora.
+3. O LimpaApp abre pedindo administrador (UAC) — clique em **Sim**. Os atalhos do Menu Iniciar e da Área de Trabalho já fazem isso automaticamente.
+4. Use as abas **Programas** e **Drivers** no topo da janela.
+
+O guia rápido também fica instalado em `C:\Program Files\LimpaApp\doc\TUTORIAL.txt` e no Menu Iniciar em **LimpaApp › Tutorial do LimpaApp**.
+
+## Aba Programas
+
+Lista todos os programas instalados com nome, fabricante, versão, tamanho e data de instalação.
+
+| Recurso | O que faz |
+|---|---|
+| **Busca** | Filtra por nome ou fabricante enquanto você digita. |
+| **Ordenar por** | Nome, Tamanho ou Data de instalação. |
+| **Detalhes** | Ao clicar num programa: fabricante, versão, tamanho, data, local de instalação, chave de registro e o botão **Abrir pasta de instalação**. |
+| **Desinstalar normalmente** | Abre o desinstalador do próprio programa, como no Painel de Controle. Indicado para uma remoção comum. |
+| **Desinstalar e limpar tudo** | Remove o programa por completo: ponto de restauração, encerra processos, desinstalador silencioso, procura sobras e abre a tela **Revisar sobras** para você escolher o que remover. |
+| **Abrir quarentena** | Abre a pasta `C:\ProgramData\LimpaApp\Quarantine` no Explorer, onde ficam os arquivos removidos. |
+| **Limpar temporários e Lixeira** | Mostra quanto espaço será liberado antes de remover, a partir de `%TEMP%` e `C:\Windows\Temp`. A Lixeira só é esvaziada se você marcar a caixa. Arquivos em uso são ignorados; arquivos pessoais não são tocados. |
+
+### O que o "Desinstalar e limpar tudo" faz
+
+1. Cria um **ponto de restauração** do Windows (pode demorar um pouco).
+2. Encerra os **processos** relacionados ao programa.
+3. Executa o **desinstalador oficial** em modo silencioso.
+4. Procura **sobras**: pastas, chaves de registro, serviços, tarefas agendadas, entradas de inicialização e arquivos temporários.
+5. Abre a tela **Revisar sobras**: você marca o que remover. Nada é apagado sem a sua confirmação; há atalhos "Selecionar tudo" e "Limpar seleção".
+6. Os arquivos e pastas selecionados vão para a **quarentena** e as chaves de registro, serviços e tarefas são **exportados antes de serem excluídos**.
+
+No final, a tela de resultado mostra quantos itens foram removidos, quanto espaço foi liberado e o que não pôde ser removido, com botão para abrir a quarentena.
+
+## Aba Drivers
+
+![Aba Drivers do LimpaApp](docs/tela-drivers.png)
+
+Funciona **offline por padrão**: a biblioteca é uma pasta com o SDI (ex.: `E:\DRIVERS OFFLINE`), contendo os executáveis do SDI, a pasta `drivers` com os pacotes `.7z` e a pasta `indexes`. O LimpaApp encontra a biblioteca sozinho (e guarda o caminho escolhido em `C:\ProgramData\LimpaApp\drivers-library.txt`).
+
+| Recurso | O que faz |
+|---|---|
+| **Verificar drivers** | Compara os dispositivos deste PC com a biblioteca offline e lista os drivers que podem ser atualizados ou que estão ausentes. Nada é baixado da internet. |
+| **Instalar selecionados** | Instala os drivers marcados usando os pacotes da biblioteca, sem internet (extrai o INF do `.7z` e aplica com o `pnputil`). |
+| **Baixar da internet** | Procura e instala os drivers que faltam pelo Windows Update. Precisa de internet; o cache de download é apagado ao final. |
+| **Biblioteca offline** | Mostra a pasta em uso, quantidade de pacotes, tamanho e categorias (chipset, áudio, vídeo, rede, etc.). **Alterar pasta…** troca a biblioteca; **Abrir pasta** abre a pasta no Explorer. |
+| **Baixar biblioteca completa…** | Baixa todos os pacotes de drivers do SDI pelo torrent oficial (cerca de 50 GB; pode levar horas) para uma pasta que você escolher. Dá para cancelar — os pacotes parciais são apagados. Depois de pronta, dá para atualizar drivers de qualquer PC sem internet. |
+| **Dispositivos deste PC** | Mostra quantos dispositivos o Windows encontrou e lista os que estão com problema. |
+| **Instalar drivers de uma pasta…** | Instala todas as INF de uma pasta (útil logo após formatar o PC). Ao terminar com êxito, a pasta usada é apagada. |
+| **Exportar drivers deste PC…** | Faz um backup dos drivers instalados no Windows (INF, SYS, CAT e DLL) para uma pasta escolhida, usando o `pnputil`, para reinstalar depois. |
+
+### Pacotes `.7z` após a instalação
+
+- **Biblioteca própria (sua pasta, ex.: `E:\DRIVERS OFFLINE`)**: os pacotes `.7z` usados **são mantidos** na biblioteca para continuar servindo para instalação offline.
+- **Biblioteca baixada pelo LimpaApp** (marcada com o arquivo `.limpaapp-baixado`): os pacotes `.7z` usados **são apagados** depois de instalar, liberando espaço; os temporários, índices e registros da instalação também são limpos.
+
+Nada da biblioteca é modificado fora dos casos acima: o LimpaApp não altera o `sdi.cfg`, as ferramentas nem os pacotes não utilizados.
+
+## Segurança: quarentena, backup e restauração
+
+- **Nada é apagado sem confirmação**: a tela "Revisar sobras" é obrigatória no "Desinstalar e limpar tudo".
+- **Quarentena**: arquivos e pastas removidos ficam guardados em `C:\ProgramData\LimpaApp\Quarantine` (botão **Abrir quarentena**).
+- **Registro, serviços e tarefas**: são exportados para a quarentena/backup antes de serem excluídos, para restauração manual se necessário.
+- **Ponto de restauração**: criado no início do "Desinstalar e limpar tudo" — segunda rede de segurança (*Painel de Controle › Recuperação › Abrir Restauração do Sistema*).
+- **Logs**: todas as operações ficam registradas em `C:\ProgramData\LimpaApp\logs`.
+
+### Onde ficam os arquivos
+
+| Caminho | O que é |
+|---|---|
+| `C:\Program Files\LimpaApp\` | Programa instalado (`LimpaApp.exe`), tutorial (`doc\TUTORIAL.txt`) e desinstalador (`unins000.exe`). |
+| `C:\ProgramData\LimpaApp\Quarantine\` | Arquivos, pastas e backups de registro/serviços/tarefas removidos. |
+| `C:\ProgramData\LimpaApp\logs\` | Registros e logs das operações. |
+| `C:\ProgramData\LimpaApp\drivers-library.txt` | Caminho da biblioteca de drivers offline escolhida. |
+
+## Requisitos
+
+- Windows 10 (1809 ou mais recente) ou Windows 11, **64 bits**.
+- Conta de administrador (o programa pede elevação/UAC ao abrir).
+- Internet só nos recursos de download: "Baixar da internet", "Baixar biblioteca completa…" e o download do SDI quando necessário.
+- Não precisa instalar o .NET: o executável é autocontido (single-file).
+
+### "O Windows protegeu o computador"
+
+O LimpaApp não tem assinatura digital paga, então o SmartScreen pode avisar na primeira execução. Clique em **Mais informações › Executar assim mesmo**. Você também pode conferir a integridade do instalador baixado:
+
+```powershell
+Get-FileHash .\LimpaApp-Setup-1.0.0.exe -Algorithm SHA256
+```
+
+## Para desenvolvedores
+
+Aplicativo **WPF em C# (.NET 10)**, executável único autocontido (`win-x64`), com instalador feito em **Inno Setup 6** (português do Brasil).
+
+```
+LimpaApp/
+  App.xaml / App.xaml.cs          recursos visuais (tema escuro) e inicialização
+  MainWindow.xaml / .xaml.cs      interface das abas Programas e Drivers e overlays (revisão, quarentena, download)
+  Models/                         AppInfo, DriverModels, LeftoverItem
+  Services/
+    ProgramScanner.cs             lê os programas instalados do registro
+    UninstallService.cs           executa o desinstalador oficial (normal ou silencioso)
+    LeftoverScanner.cs            procura pastas, registro, serviços, tarefas, inicialização e temporários
+    CleanExecutor.cs              move para a quarentena, exporta registro/serviços/tarefas e exclui
+    TempCleaner.cs                limpeza de %TEMP%, C:\Windows\Temp e Lixeira
+    DriverService.cs              biblioteca SDI, verificação offline, instalação via pnputil, Windows Update,
+                                  instalar por pasta, exportar drivers e download da biblioteca (torrent SDI)
+    Logger.cs / NativeMethods.cs / ShellUtil.cs / IconLoader.cs / TextUtil.cs
+  Assets/app.ico                  ícone do aplicativo
+  Installer/
+    LimpaApp.iss                  script do instalador (Inno Setup, PT-BR, página de tutorial)
+    TUTORIAL.txt                  guia rápido mostrado no instalador e instalado em doc/
+    build-installer.ps1           publica o exe single-file e compila o instalador
+  docs/                           imagens usadas neste README
+```
+
+### Compilar o aplicativo
+
+```powershell
+dotnet build LimpaApp/LimpaApp.csproj -c Release
+```
+
+Requer o .NET 10 SDK. O resultado fica em `LimpaApp/bin/Release/net10.0-windows/LimpaApp.exe`.
+
+### Gerar o instalador
+
+```powershell
+powershell -ExecutionPolicy Bypass -File LimpaApp/Installer/build-installer.ps1
+```
+
+O script publica o aplicativo como executável único (`dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`), compila `Installer/LimpaApp.iss` com o `ISCC.exe` do Inno Setup 6 e copia o resultado (`LimpaApp-Setup-1.0.0.exe`) para a raiz do workspace. O Inno Setup pode estar instalado normalmente ou em `_build_tools\innosetup\ISCC.exe`.
+
+## Grátis e completo
+
+O LimpaApp é **grátis e completo**, sem versão paga, sem função bloqueada e sem anúncios.
+
+## Licença e créditos
+
+Uso gratuito. Sem garantia — use por sua conta e risco.
+
+Feito para técnicos e usuários domésticos que reinstalam, limpam e atualizam muitos PCs.
