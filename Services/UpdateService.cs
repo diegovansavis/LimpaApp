@@ -37,6 +37,31 @@ public static class UpdateService
     public static bool IsNewer(Version candidate, Version current)
         => Normalize(candidate).CompareTo(Normalize(current)) > 0;
 
+    private static readonly string MarkerPath = Path.Combine(Logger.RootDir, "update-tried.txt");
+    private static readonly TimeSpan RetryWindow = TimeSpan.FromHours(24);
+
+    public static bool WasTriedRecently(string key)
+    {
+        try
+        {
+            string[] parts = File.ReadAllText(MarkerPath).Trim().Split('|');
+            return parts.Length == 2 && parts[0] == key
+                && DateTime.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var when)
+                && DateTime.UtcNow - when.ToUniversalTime() < RetryWindow;
+        }
+        catch { return false; }
+    }
+
+    public static void MarkTried(string key)
+    {
+        try
+        {
+            Directory.CreateDirectory(Logger.RootDir);
+            File.WriteAllText(MarkerPath, key + "|" + DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch { }
+    }
+
     public static async Task<UpdateInfo?> CheckAsync(Version? currentOverride = null, CancellationToken ct = default)
     {
         try

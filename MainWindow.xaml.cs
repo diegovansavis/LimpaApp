@@ -64,19 +64,25 @@ public partial class MainWindow : Window
         {
             var upd = await UpdateService.CheckAsync();
             if (upd == null || _busy) return;
+            string ver = $"{upd.Version.Major}.{upd.Version.Minor}.{upd.Version.Build}";
+            if (UpdateService.WasTriedRecently(ver))
+            {
+                Logger.Log($"atualizacao: {upd.Tag} ja foi tentada nas ultimas 24h, ignorando");
+                return;
+            }
             Logger.Log($"atualizacao: {UpdateService.CurrentVersionText} -> {upd.Tag} ({upd.AssetName})");
             _updating = true;
             _busy = true;
             ShowOverlay(BusyCard);
             BusyTitle.Text = Loc.T("Atualizando o LimpaApp");
             BusyNote.Text = Loc.T("O LimpaApp reinicia sozinho após a atualização. Não feche o programa.");
-            string ver = $"{upd.Version.Major}.{upd.Version.Minor}.{upd.Version.Build}";
             SetBusyStatus(Loc.T("Verificando atualização..."));
             StartElapsed();
             var prog = new Progress<(long Done, long Total)>(p =>
                 SetBusyStatus(Loc.F("Baixando a atualização {0}… {1} de {2}", ver, Fmt.Bytes(p.Done), Fmt.Bytes(p.Total))));
             string setup = await UpdateService.DownloadAsync(upd, prog);
             SetBusyStatus(Loc.T("Instalando a atualização e reiniciando..."));
+            UpdateService.MarkTried(ver);
             Logger.Log("atualizacao: instalador baixado " + setup);
             await Task.Delay(400);
             UpdateService.LaunchUpdater(setup);
