@@ -34,6 +34,14 @@ public partial class MainWindow : Window
     private List<DriverUpdateItem> _drvItems = new();
     private bool _drvInit;
     private CancellationTokenSource? _drvDlCancel;
+    private bool _drvDlActive;
+    private bool _drvDlDeleteOnCancel;
+    private bool _drvDlPreexistingEmpty = true;
+    private string _drvDlFolder = "";
+    private bool _drvDlHiddenInTray;
+    private bool _trayHintShown;
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private System.Windows.Forms.ContextMenuStrip? _trayMenu;
 
     private const string BusyNoteUninstall = "Não feche o LimpaApp enquanto o desinstalador do programa estiver em execução. A limpeza usa quarentena: arquivos e registro removidos podem ser restaurados.";
 
@@ -43,13 +51,23 @@ public partial class MainWindow : Window
         Loc.ApplyTo(this);
         LstApps.ItemsSource = _view;
         SourceInitialized += (_, _) => NativeMethods.ApplyWindowStyle(this);
-        StateChanged += (_, _) => BtnMax.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        StateChanged += (_, _) =>
+        {
+            BtnMax.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            if (WindowState == WindowState.Minimized && _drvDlActive && !_drvDlHiddenInTray) MinimizeToTray();
+        };
         Loaded += (_, _) =>
         {
             _ = InitAsync();
             _ = CheckForUpdatesAsync();
         };
         _ = Task.Run(DriverService.CleanTempLeftovers);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        DisposeTray();
+        base.OnClosed(e);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -284,14 +302,81 @@ public partial class MainWindow : Window
 
     // ================= Janela =================
 
-    private void BtnMin_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void BtnMin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_drvDlActive) { MinimizeToTray(); return; }
+        WindowState = WindowState.Minimized;
+    }
 
     private void BtnMax_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
+        if (_drvDlActive) { MinimizeToTray(); return; }
         if (BusyCard.Visibility == Visibility.Visible) return;
         Close();
+    }
+
+    private void MinimizeToTray()
+    {
+        if (_drvDlHiddenInTray) return;
+        _drvDlHiddenInTray = true;
+        try
+        {
+            if (_tray == null)
+            {
+                var menu = new System.Windows.Forms.ContextMenuStrip();
+                var open = new System.Windows.Forms.ToolStripMenuItem(Loc.T("Abrir o LimpaApp"));
+                open.Click += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+                menu.Items.Add(open);
+                _trayMenu = menu;
+                _tray = new System.Windows.Forms.NotifyIcon { ContextMenuStrip = menu, Visible = false };
+                try
+                {
+                    string? exe = Environment.ProcessPath;
+                    var ic = exe != null ? System.Drawing.Icon.ExtractAssociatedIcon(exe) : null;
+                    _tray.Icon = ic ?? System.Drawing.SystemIcons.Application;
+                }
+                catch { _tray.Icon = System.Drawing.SystemIcons.Application; }
+                _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+                _tray.BalloonTipClicked += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+            }
+            _tray.Text = Loc.T("LimpaApp - baixando biblioteca de drivers");
+            _tray.Visible = true;
+        }
+        catch (Exception ex) { Logger.Log("bandeja: " + ex.Message); }
+        WindowState = WindowState.Minimized;
+        Hide();
+        if (!_trayHintShown && _tray != null)
+        {
+            _trayHintShown = true;
+            try
+            {
+                _tray.ShowBalloonTip(4000, Loc.T("Download em andamento"),
+                    Loc.T("O LimpaApp continua baixando a biblioteca de drivers em segundo plano. Clique no ícone para reabrir."),
+                    System.Windows.Forms.ToolTipIcon.Info);
+            }
+            catch { }
+        }
+    }
+
+    private void RestoreFromTray()
+    {
+        _drvDlHiddenInTray = false;
+        try { if (_tray != null) _tray.Visible = false; } catch { }
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        try { Topmost = true; Topmost = false; } catch { }
+    }
+
+    private void DisposeTray()
+    {
+        try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); } } catch { }
+        _tray = null;
+        try { _trayMenu?.Dispose(); } catch { }
+        _trayMenu = null;
+        _drvDlHiddenInTray = false;
     }
 
     // ================= Overlays =================
@@ -827,24 +912,37 @@ public partial class MainWindow : Window
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Escolha uma pasta vazia (ou uma biblioteca existente) para guardar os drivers") };
         if (dlg.ShowDialog(this) != true) return;
         string folder = dlg.FolderName;
-        var confirm = MessageBox.Show(this,
-            Loc.F("Baixar a biblioteca completa de drivers do SDI?\n\n" +
+        string dest = folder.TrimEnd('\\');
+        bool preexistingEmpty = true;
+        try { preexistingEmpty = !Directory.Exists(dest) || !Directory.EnumerateFileSystemEntries(dest).Any(); }
+        catch { preexistingEmpty = false; }
+        long partial = await Task.Run(() => DriverService.PartialDownloadBytes(dest));
+        string confirmText = Loc.F("Baixar a biblioteca completa de drivers do SDI?\n\n" +
             "• São cerca de 50 GB de pacotes de drivers (todos os que o SDI oferece).\n" +
-            "• O download é feito pelo torrent oficial do SDI, em segundo plano.\n" +
+            "• O download é feito pelo torrent oficial do SDI, em segundo plano; você pode minimizar o LimpaApp para a bandeja que ele continua baixando.\n" +
             "• Pode levar horas, dependendo da sua internet.\n" +
             "• Destino: {0}\n\n" +
-            "Depois de baixada, use “Verificar drivers” nessa pasta para instalar offline, mesmo sem internet. Deseja continuar?", folder),
-            Loc.T("Baixar biblioteca completa"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+            "Depois de baixada, use “Verificar drivers” nessa pasta para instalar offline, mesmo sem internet. Deseja continuar?", folder);
+        if (partial > 0)
+            confirmText = Loc.F("Será retomado o download já iniciado nesta pasta ({0} já baixados).", Fmt.Bytes(partial)) + "\n\n" + confirmText;
+        var confirm = MessageBox.Show(this, confirmText, Loc.T("Baixar biblioteca completa"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         _busy = true;
+        _drvDlActive = true;
+        _drvDlFolder = dest;
+        _drvDlPreexistingEmpty = preexistingEmpty;
+        _drvDlDeleteOnCancel = false;
+        _trayHintShown = false;
         _drvDlCancel = new CancellationTokenSource();
         ShowOverlay(BusyCard);
         BtnBusyCancel.Visibility = Visibility.Visible;
         BtnBusyCancel.Content = Loc.T("Cancelar download");
         BusyTitle.Text = Loc.T("Baixando biblioteca de drivers");
-        BusyNote.Text = Loc.T("O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Não feche o LimpaApp. Se cancelar, os pacotes parciais baixados são apagados.");
-        SetBusyStatus(Loc.T("Preparando o download..."));
+        BusyNote.Text = Loc.T("O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Você pode minimizar o LimpaApp: o download continua na bandeja do sistema. Se cancelar, você escolhe se a pasta é apagada ou mantida para retomar depois.");
+        SetBusyStatus(partial > 0
+            ? Loc.F("Retomando download anterior… {0} já baixados", Fmt.Bytes(partial))
+            : Loc.T("Preparando o download..."));
         StartElapsed();
         try
         {
@@ -852,15 +950,37 @@ public partial class MainWindow : Window
             var res = await DriverService.DownloadLibraryAsync(folder, _drvLib?.Root, prog, _drvDlCancel.Token);
             StopElapsed();
             _busy = false;
+            _drvDlActive = false;
             BtnBusyCancel.Visibility = Visibility.Collapsed;
+            if (_drvDlHiddenInTray) RestoreFromTray();
             if (res.Canceled)
             {
-                ShowDoneInfo(Loc.T("Download cancelado"), Loc.T("O download da biblioteca foi interrompido e os pacotes parciais foram apagados. Nenhum driver foi instalado ou alterado neste computador."));
+                if (_drvDlDeleteOnCancel && _drvDlPreexistingEmpty)
+                {
+                    bool deleted = await Task.Run(() => DriverService.DeleteDownloadFolder(res.Folder));
+                    Logger.Log($"download cancelado: excluir pasta={res.Folder} ok={deleted}");
+                    if (deleted)
+                        ShowDoneInfo(Loc.T("Download cancelado"), Loc.F("O download foi interrompido e a pasta {0} foi excluída. Nenhum driver foi instalado ou alterado neste computador.", res.Folder));
+                    else
+                        ShowDoneInfo(Loc.T("Download cancelado"), Loc.F("O download foi interrompido, mas não foi possível excluir a pasta {0}. Os pacotes parciais foram mantidos para retomar depois.", res.Folder));
+                }
+                else
+                {
+                    long kept = res.PartialBytes > 0 ? res.PartialBytes : await Task.Run(() => DriverService.PartialDownloadBytes(res.Folder));
+                    if (kept > 0)
+                        ShowDoneInfo(Loc.T("Download cancelado"), Loc.F("O download foi interrompido. Os pacotes parciais foram mantidos em {0} ({1} baixados). Para retomar, use “Baixar biblioteca completa…” e escolha a mesma pasta.", res.Folder, Fmt.Bytes(kept)));
+                    else
+                        ShowDoneInfo(Loc.T("Download cancelado"), Loc.F("O download foi interrompido. Nada foi apagado da pasta {0}. Para continuar, use “Baixar biblioteca completa…” e escolha a mesma pasta.", res.Folder));
+                }
                 return;
             }
             if (!res.Ok)
             {
-                ShowDoneInfo(Loc.T("Não foi possível baixar a biblioteca"), res.Error);
+                string err = res.Error;
+                long kept = res.PartialBytes > 0 ? res.PartialBytes : await Task.Run(() => DriverService.PartialDownloadBytes(res.Folder));
+                if (kept > 0)
+                    err += "\n\n" + Loc.F("Os pacotes parciais foram mantidos na pasta ({0} baixados). Para retomar, use “Baixar biblioteca completa…” e escolha a mesma pasta.", Fmt.Bytes(kept));
+                ShowDoneInfo(Loc.T("Não foi possível baixar a biblioteca"), err);
                 return;
             }
             if (res.LibraryPacks > 0)
@@ -916,6 +1036,9 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _drvDlActive = false;
+            if (_drvDlHiddenInTray) RestoreFromTray();
+            DisposeTray();
             _drvDlCancel?.Dispose();
             _drvDlCancel = null;
         }
@@ -924,7 +1047,27 @@ public partial class MainWindow : Window
     private void BtnBusyCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_drvDlCancel == null) return;
-        SetBusyStatus(Loc.T("Cancelando o download e apagando os pacotes parciais..."));
+        if (!_drvDlActive) { _drvDlCancel.Cancel(); return; }
+        bool delete = false;
+        if (_drvDlPreexistingEmpty)
+        {
+            var r = MessageBox.Show(this,
+                Loc.F("Deseja cancelar o download da biblioteca de drivers?\n\n• Sim: cancelar e excluir a pasta {0}.\n• Não: cancelar e manter a pasta com os pacotes parciais para retomar o download depois.\n• Cancelar: continuar baixando.", _drvDlFolder),
+                Loc.T("Cancelar download"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Cancel || r == MessageBoxResult.None) return;
+            delete = r == MessageBoxResult.Yes;
+        }
+        else
+        {
+            var r = MessageBox.Show(this,
+                Loc.T("Deseja cancelar o download da biblioteca de drivers?\n\nOs pacotes parciais serão mantidos na pasta para retomar o download depois. A biblioteca existente não será alterada.\n\nSim: cancelar o download.\nNão: continuar baixando."),
+                Loc.T("Cancelar download"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (r != MessageBoxResult.Yes) return;
+        }
+        _drvDlDeleteOnCancel = delete;
+        SetBusyStatus(delete
+            ? Loc.T("Cancelando o download e excluindo a pasta...")
+            : Loc.T("Cancelando o download e mantendo os pacotes parciais..."));
         BtnBusyCancel.IsEnabled = false;
         _drvDlCancel.Cancel();
     }

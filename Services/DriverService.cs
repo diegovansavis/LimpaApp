@@ -80,6 +80,7 @@ public class DriverDownloadProgress
 {
     public string Status { get; set; } = "";
     public long DownloadedBytes { get; set; }
+    public long SpeedBytesPerSec { get; set; }
 }
 
 public class DriverDownloadResult
@@ -93,6 +94,7 @@ public class DriverDownloadResult
     public int PacksRemoved { get; set; }
     public long PacksAddedBytes { get; set; }
     public long DownloadedBytes { get; set; }
+    public long PartialBytes { get; set; }
     public int LibraryPacks { get; set; }
     public long LibraryBytes { get; set; }
 }
@@ -1381,6 +1383,32 @@ public static class DriverService
         catch (Exception ex) { Logger.Log("limpeza download: " + ex.Message); }
     }
 
+    public static long PartialDownloadBytes(string folder)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder)) return 0;
+            var (_, bytes) = DirAllocated(Path.Combine(folder, "update"), "*.7z");
+            return bytes;
+        }
+        catch { return 0; }
+    }
+
+    public static bool DeleteDownloadFolder(string folder)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return true;
+            for (int i = 0; i < 6; i++)
+            {
+                try { Directory.Delete(folder, true); return true; }
+                catch { Thread.Sleep(500); }
+            }
+            return !Directory.Exists(folder);
+        }
+        catch { return false; }
+    }
+
     public static Task<DriverDownloadResult> DownloadLibraryAsync(string folder, string? sourceLibraryRoot, IProgress<DriverDownloadProgress>? progress, CancellationToken ct)
         => Task.Run(() => DownloadLibrary(folder, sourceLibraryRoot, progress, ct));
 
@@ -1430,7 +1458,8 @@ public static class DriverService
                 return res;
             }
 
-            long need = Math.Max(1L << 30, FullLibraryBytes - (existing?.TotalBytes ?? 0));
+            long partialBefore = PartialDownloadBytes(dest);
+            long need = Math.Max(1L << 30, FullLibraryBytes - (existing?.TotalBytes ?? 0) - partialBefore);
             try
             {
                 string drvRoot = Path.GetPathRoot(dest) ?? "";
@@ -1448,6 +1477,11 @@ public static class DriverService
             {
                 res.Error = Loc.T("Sem conexão com a internet. Conecte-se e tente novamente.");
                 return res;
+            }
+            if (partialBefore > 0)
+            {
+                Logger.Log($"download: retomando parcial existente ({partialBefore} bytes) em {dest}");
+                progress?.Report(new DriverDownloadProgress { Status = Loc.F("Retomando download anterior… {0} já baixados", Fmt.Bytes(partialBefore)), DownloadedBytes = partialBefore });
             }
             if (ct.IsCancellationRequested) { res.Canceled = true; return res; }
 
@@ -1528,6 +1562,9 @@ public static class DriverService
 
             DateTime start = DateTime.UtcNow, lastChange = start, lastReport = DateTime.MinValue;
             long lastBytes = -1;
+            double speed = 0;
+            long sampleBytes = -1;
+            DateTime sampleTime = start;
             string stop = "";
             string lastStatus = "";
             while (true)
@@ -1541,16 +1578,34 @@ public static class DriverService
                 DateTime now = DateTime.UtcNow;
                 if (downloaded != lastBytes) { lastBytes = downloaded; lastChange = now; }
 
+                double dt = (now - sampleTime).TotalSeconds;
+                if (sampleBytes < 0)
+                {
+                    sampleBytes = downloaded;
+                    sampleTime = now;
+                }
+                else if (dt >= 0.5)
+                {
+                    double inst = Math.Max(0, (downloaded - sampleBytes) / dt);
+                    speed = speed <= 0 ? inst : speed * 0.6 + inst * 0.4;
+                    sampleBytes = downloaded;
+                    sampleTime = now;
+                }
+                long speedNow = downloaded > 0 ? (long)Math.Round(speed) : 0;
+                if (speedNow < 1024) speedNow = 0;
+
                 string status = downloaded <= 0 && updFiles == 0
                     ? Loc.T("Consultando a lista de pacotes de drivers no servidor do SDI...")
                     : downloaded <= 0
                         ? Loc.T("Aguardando dados dos pacotes de drivers...")
-                        : Loc.F("Baixando pacotes de drivers… {0} baixados", Fmt.Bytes(downloaded));
-                if (status != lastStatus || (now - lastReport).TotalSeconds >= 2)
+                        : speedNow > 0
+                            ? Loc.F("Baixando pacotes de drivers… {0} baixados · {1}/s", Fmt.Bytes(downloaded), Fmt.Bytes(speedNow))
+                            : Loc.F("Baixando pacotes de drivers… {0} baixados", Fmt.Bytes(downloaded));
+                if (status != lastStatus || (now - lastReport).TotalSeconds >= 1)
                 {
                     lastStatus = status;
                     lastReport = now;
-                    progress?.Report(new DriverDownloadProgress { Status = status, DownloadedBytes = Math.Max(0, downloaded) });
+                    progress?.Report(new DriverDownloadProgress { Status = status, DownloadedBytes = Math.Max(0, downloaded), SpeedBytesPerSec = speedNow });
                 }
 
                 double idle = (now - lastChange).TotalSeconds;
@@ -1562,19 +1617,28 @@ public static class DriverService
             {
                 try { if (!p.HasExited) p.Kill(true); } catch { }
                 try { p.WaitForExit(8000); } catch { }
-                CleanDownloadStaging(updateDir, hadUpdateDir, preFiles);
                 Logger.Log($"download: interrompido motivo={stop}");
-                if (stop == "cancel") { res.Canceled = true; return res; }
-                if (stop == "none")
+                var cur = SnapshotPacks(driversDir);
+                var (updLeftFiles, updLeftBytes) = DirAllocated(updateDir, "*.7z");
+                res.LibraryPacks = cur.Count;
+                res.LibraryBytes = cur.Values.Sum();
+                res.DownloadedBytes = Math.Max(0, lastBytes);
+                if (stop == "cancel")
                 {
-                    var cur = SnapshotPacks(driversDir);
-                    res.Ok = true;
-                    res.NothingToDo = true;
-                    res.LibraryPacks = cur.Count;
-                    res.LibraryBytes = cur.Values.Sum();
+                    res.Canceled = true;
+                    res.PartialBytes = updLeftBytes;
+                    Logger.Log($"download: cancelado; parciais mantidos update={updLeftFiles} arquivo(s) ({updLeftBytes} bytes) biblioteca={cur.Count} pacote(s)");
                     return res;
                 }
-                res.Error = Loc.T("O download ficou sem progresso e foi interrompido. Verifique a conexão com a internet e o espaço livre no disco e tente novamente.");
+                if (stop == "none")
+                {
+                    CleanDownloadStaging(updateDir, hadUpdateDir, preFiles);
+                    res.Ok = true;
+                    res.NothingToDo = true;
+                    return res;
+                }
+                res.PartialBytes = updLeftBytes;
+                res.Error = Loc.T("O download ficou sem progresso e foi interrompido. Os pacotes parciais foram mantidos na pasta; verifique a conexão com a internet e o espaço livre no disco e tente novamente para retomar de onde parou.");
                 return res;
             }
 
@@ -1613,6 +1677,7 @@ public static class DriverService
             Logger.Log("download: " + ex);
             res.Ok = false;
             res.Error = ex.Message;
+            if (!string.IsNullOrWhiteSpace(res.Folder)) res.PartialBytes = PartialDownloadBytes(res.Folder);
             try { if (p != null && !p.HasExited) { p.Kill(true); p.WaitForExit(5000); } } catch { }
         }
         finally
