@@ -1564,6 +1564,7 @@ public static class DriverService
             long lastBytes = -1;
             double speed = 0;
             long sampleBytes = -1;
+            long initialBytes = -1;
             DateTime sampleTime = start;
             string stop = "";
             string lastStatus = "";
@@ -1576,6 +1577,7 @@ public static class DriverService
                 var (updFiles, updBytes) = DirAllocated(updateDir, "*.7z");
                 long downloaded = updBytes + NewPacksBytes(driversDir, beforePacks);
                 DateTime now = DateTime.UtcNow;
+                if (initialBytes < 0) initialBytes = downloaded;
                 if (downloaded != lastBytes) { lastBytes = downloaded; lastChange = now; }
 
                 double dt = (now - sampleTime).TotalSeconds;
@@ -1600,7 +1602,11 @@ public static class DriverService
                         ? Loc.T("Aguardando dados dos pacotes de drivers...")
                         : speedNow > 0
                             ? Loc.F("Baixando pacotes de drivers… {0} baixados · {1}/s", Fmt.Bytes(downloaded), Fmt.Bytes(speedNow))
-                            : Loc.F("Baixando pacotes de drivers… {0} baixados", Fmt.Bytes(downloaded));
+                            : downloaded <= initialBytes && initialBytes > 0
+                                ? Loc.F("Retomando download… {0} já baixados · conectando ao torrent do SDI (pode levar até 1 minuto)", Fmt.Bytes(downloaded))
+                                : downloaded <= initialBytes
+                                    ? Loc.T("Conectando ao torrent do SDI… aguardando os primeiros dados (pode levar até 1 minuto)")
+                                    : Loc.F("Baixando pacotes de drivers… {0} baixados", Fmt.Bytes(downloaded));
                 if (status != lastStatus || (now - lastReport).TotalSeconds >= 1)
                 {
                     lastStatus = status;
