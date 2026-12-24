@@ -387,6 +387,7 @@ public partial class MainWindow : Window
         ReviewCard.Visibility = Visibility.Collapsed;
         DoneCard.Visibility = Visibility.Collapsed;
         TempCard.Visibility = Visibility.Collapsed;
+        BtnBusyTray.Visibility = Visibility.Collapsed;
         BtnBusyCancel.Visibility = Visibility.Collapsed;
         BtnBusyCancel.IsEnabled = true;
         if (card == null)
@@ -936,10 +937,12 @@ public partial class MainWindow : Window
         _trayHintShown = false;
         _drvDlCancel = new CancellationTokenSource();
         ShowOverlay(BusyCard);
+        BtnBusyTray.Visibility = Visibility.Visible;
         BtnBusyCancel.Visibility = Visibility.Visible;
+        BtnBusyTray.Content = Loc.T("Minimizar para a bandeja");
         BtnBusyCancel.Content = Loc.T("Cancelar download");
         BusyTitle.Text = Loc.T("Baixando biblioteca de drivers");
-        BusyNote.Text = Loc.T("O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Você pode minimizar o LimpaApp: o download continua na bandeja do sistema. Se cancelar, você escolhe se a pasta é apagada ou mantida para retomar depois.");
+        BusyNote.Text = Loc.T("O SDI está baixando os pacotes em segundo plano para a pasta escolhida. Use “Minimizar para a bandeja”: o download continua em segundo plano e a janela volta sozinha ao terminar. Se cancelar, você escolhe se a pasta é apagada ou mantida para retomar depois.");
         SetBusyStatus(partial > 0
             ? Loc.F("Retomando download anterior… {0} já baixados", Fmt.Bytes(partial))
             : Loc.T("Preparando o download..."));
@@ -951,6 +954,7 @@ public partial class MainWindow : Window
             StopElapsed();
             _busy = false;
             _drvDlActive = false;
+            BtnBusyTray.Visibility = Visibility.Collapsed;
             BtnBusyCancel.Visibility = Visibility.Collapsed;
             if (_drvDlHiddenInTray) RestoreFromTray();
             if (res.Canceled)
@@ -1031,6 +1035,7 @@ public partial class MainWindow : Window
             Logger.Log("drivers download: " + ex);
             StopElapsed();
             _busy = false;
+            BtnBusyTray.Visibility = Visibility.Collapsed;
             BtnBusyCancel.Visibility = Visibility.Collapsed;
             ShowDoneInfo(Loc.T("Algo não saiu como esperado"), Loc.F("Ocorreu um erro ao baixar a biblioteca: {0}", ex.Message));
         }
@@ -1042,6 +1047,11 @@ public partial class MainWindow : Window
             _drvDlCancel?.Dispose();
             _drvDlCancel = null;
         }
+    }
+
+    private void BtnBusyTray_Click(object sender, RoutedEventArgs e)
+    {
+        if (_drvDlActive) MinimizeToTray();
     }
 
     private void BtnBusyCancel_Click(object sender, RoutedEventArgs e)

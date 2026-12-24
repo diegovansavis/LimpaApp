@@ -447,7 +447,10 @@
                         <Border Background="#10151D" CornerRadius="12" Padding="14,10" Margin="0,18,0,0">
                             <TextBlock x:Name="BusyNote" Text="Não feche o LimpaApp enquanto o desinstalador do programa estiver em execução. A limpeza usa quarentena: arquivos e registro removidos podem ser restaurados." Foreground="{StaticResource Text3}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center"/>
                         </Border>
-                        <Button x:Name="BtnBusyCancel" Style="{StaticResource GhostButton}" Content="Cancelar" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,18,0,0" Click="BtnBusyCancel_Click"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                            <Button x:Name="BtnBusyTray" Style="{StaticResource GhostButton}" Content="Minimizar para a bandeja" Visibility="Collapsed" Click="BtnBusyTray_Click"/>
+                            <Button x:Name="BtnBusyCancel" Style="{StaticResource GhostButton}" Content="Cancelar" Visibility="Collapsed" Margin="10,0,0,0" Click="BtnBusyCancel_Click"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

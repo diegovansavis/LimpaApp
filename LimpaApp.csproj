@@ -12,7 +12,7 @@
     <RootNamespace>LimpaApp</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Product>LimpaApp</Product>
     <AssemblyTitle>LimpaApp - Desinstalador completo</AssemblyTitle>
     <Company>LimpaApp</Company>
