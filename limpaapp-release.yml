@@ -1,0 +1,97 @@
+name: Publicar release
+
+# Ao subir uma versao nova (mudar <Version> no LimpaApp.csproj e dar push na main),
+# este fluxo compila o programa, gera o instalador Inno Setup e cria a release
+# v<versao> com o asset LimpaApp-Setup-<versao>.exe, que e o que o update
+# automatico do LimpaApp procura. Se a release da versao ja existir, nao faz nada.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ler versao do csproj
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content LimpaApp.csproj -Raw -Encoding UTF8
+          $ver = ($proj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida no csproj: $ver" }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Versao: $ver"
+
+      - name: Verificar se a release ja existe
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.ver.outputs.version }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release v${{ steps.ver.outputs.version }} ja existe; nada a fazer."
+            "exists=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Instalar .NET
+        if: steps.check.outputs.exists == 'false'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compilar e publicar o executavel
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          dotnet publish LimpaApp.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false `
+            -o Installer/publish
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish falhou ($LASTEXITCODE)" }
+
+      - name: Gerar instalador (Inno Setup)
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $iscc = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe'
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          }
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" Installer\LimpaApp.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falhou ($LASTEXITCODE)" }
+          $setup = "Installer\Output\LimpaApp-Setup-${{ steps.ver.outputs.version }}.exe"
+          if (-not (Test-Path $setup)) { throw "Instalador nao gerado: $setup" }
+          Write-Host "Instalador gerado: $setup"
+
+      - name: Criar release no GitHub
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $notes = 'Installer/release-notes.md'
+          if (-not (Test-Path $notes)) {
+            "LimpaApp $ver" | Set-Content $notes -Encoding UTF8
+          }
+          gh release create "v$ver" "Installer\Output\LimpaApp-Setup-$ver.exe" `
+            --title "LimpaApp $ver" --notes-file $notes
+          if ($LASTEXITCODE -ne 0) { throw "gh release create falhou ($LASTEXITCODE)" }
