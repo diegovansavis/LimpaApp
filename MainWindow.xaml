@@ -524,8 +524,12 @@
                         </Border>
                         <Border Grid.Row="3" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="26,16,26,18">
                             <Grid>
-                                <TextBlock x:Name="ReviewFooterInfo" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12.5"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ReviewFooterInfo" Grid.Column="0" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,18,0"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Style="{StaticResource GhostButton}" Content="Cancelar" Click="BtnReviewCancel_Click" Padding="14,10"/>
                                     <Button x:Name="BtnReviewApply" Style="{StaticResource PrimaryButton}" Content="Remover selecionados" Click="BtnReviewApply_Click" Margin="10,0,0,0"/>
                                 </StackPanel>

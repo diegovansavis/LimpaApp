@@ -105,8 +105,11 @@ public static class LeftoverScanner
         if (installLoc.Length > 3 && Directory.Exists(installLoc)) TryAddDir(installLoc, true, "");
 
         // 2. varredura em pastas comuns
-        var roots = new List<string>();
-        void AddRoot(string? r) { if (!string.IsNullOrWhiteSpace(r)) roots.Add(r!); }
+        // homeStrict: pasta do usuario (C:\Users\<nome>) — onde ficam pastas
+        // ocultas tipo ".qoder". Ali o casamento e mais rigido para nao pegar
+        // pasta pessoal do usuario que so contem o nome no meio.
+        var roots = new List<(string Path, bool HomeStrict)>();
+        void AddRoot(string? r, bool homeStrict = false) { if (!string.IsNullOrWhiteSpace(r)) roots.Add((r!, homeStrict)); }
         AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"));
         AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
@@ -114,8 +117,10 @@ public static class LeftoverScanner
         AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
         AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
         AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
+        AddRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), homeStrict: true);
+        AddRoot(Environment.GetEnvironmentVariable("PUBLIC")); // C:\Users\Public
 
-        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var (root, homeStrict) in roots.DistinctBy(r => r.Path, StringComparer.OrdinalIgnoreCase))
         {
             if (!Directory.Exists(root)) continue;
             IEnumerable<string> dirs;
@@ -128,24 +133,65 @@ public static class LeftoverScanner
                     string normDir = TextUtil.Norm(nm);
                     if (normDir.Length < 3) continue;
                     if (normDir is "microsoft" or "windows" or "common files" or "windowsapps" or "modifiablewindowsapps" or "temp" or "limpaapp") continue;
-                    var matched = nameTokens.Where(t => normDir.Contains(t)).ToList();
-                    bool strongMatch = matched.Any(t => !pubTokens.Contains(t));
+                    if (homeStrict && normDir.TrimStart('.') is "appdata" or "desktop" or "documents" or "downloads" or "pictures" or "music" or "videos" or "onedrive" or "saved games" or "searches" or "links" or "favorites" or "contacts" or "3d objects") continue;
+                    // ".qoder" -> "qoder" para casar com o token do programa
+                    string bareDir = normDir.TrimStart('.');
                     var words = SplitWords(nm);
-                    bool pubMatch = pubTokens.Any(t => words.Contains(t));
-                    if (!strongMatch && matched.Count == 0 && !pubMatch) continue;
-                    if (!strongMatch)
+                    List<string> matched;
+                    bool pubMatch;
+                    if (homeStrict)
                     {
-                        // se matched contem token do publisher apenas, ou palavra == publisher
-                        if (matched.Count == 0 && !pubMatch) continue;
+                        matched = nameTokens.Where(t => bareDir == t || words.Contains(t) ||
+                            bareDir.StartsWith(t + "-") || bareDir.StartsWith(t + "_") || bareDir.StartsWith(t + ".")).ToList();
+                        pubMatch = pubTokens.Any(t => bareDir == t || words.Contains(t));
                     }
+                    else
+                    {
+                        matched = nameTokens.Where(t => normDir.Contains(t)).ToList();
+                        pubMatch = pubTokens.Any(t => words.Contains(t));
+                    }
+                    bool strongMatch = matched.Any(t => !pubTokens.Contains(t));
+                    if (!strongMatch && matched.Count == 0 && !pubMatch) continue;
                     // pasta pai/mao da pasta de instalacao ja adicionada?
                     string full = Path.GetFullPath(d).TrimEnd('\\');
                     if (normLoc.Length > 5 && (normLoc.StartsWith(TextUtil.Norm(full) + "\\") || TextUtil.Norm(full).StartsWith(normLoc + "\\"))) continue;
-                    TryAddDir(full, strongMatch);
+                    TryAddDir(full, strongMatch, homeStrict ? " · " + Loc.T("na pasta do usuário") : "");
                 }
                 catch { }
             }
         }
+
+        // 3. arquivos soltos na pasta do usuario (ex.: .qoder.json, qoder.log)
+        try
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (string f in Directory.EnumerateFiles(home))
+            {
+                try
+                {
+                    string nm = Path.GetFileName(f);
+                    string bare = TextUtil.Norm(Path.GetFileNameWithoutExtension(nm)).TrimStart('.');
+                    if (bare.Length < 4) continue;
+                    var words = SplitWords(nm);
+                    var matched = nameTokens.Where(t => bare == t || words.Contains(t) ||
+                        bare.StartsWith(t + "-") || bare.StartsWith(t + "_") || bare.StartsWith(t + ".")).ToList();
+                    if (matched.Count == 0) continue;
+                    bool strong = matched.Any(t => !pubTokens.Contains(t));
+                    string full = Path.GetFullPath(f);
+                    if (!seen.Add("path:" + full.ToLowerInvariant())) continue;
+                    long size = 0; try { size = new FileInfo(full).Length; } catch { }
+                    items.Add(new LeftoverItem
+                    {
+                        Category = Loc.T(CatFiles), Order = 0, Kind = LeftoverKind.File, Display = full,
+                        Detail = Loc.T("arquivo na pasta do usuário") + " · " + Fmt.Bytes(size), SizeBytes = size,
+                        Warning = strong ? "" : Loc.T("Pode ser compartilhada com outros programas do mesmo fabricante"),
+                        Payload = full
+                    });
+                }
+                catch { }
+            }
+        }
+        catch { }
     }
 
     // ============ TEMPORARIOS ============
@@ -292,6 +338,88 @@ public static class LeftoverScanner
             catch { }
         }
 
+        // --- chaves aninhadas SOFTWARE\<Fabricante>\<Programa> ---
+        foreach (var (hive, view, dispRoot) in swRoots)
+        {
+            try
+            {
+                using var bk = RegistryKey.OpenBaseKey(hive, view);
+                using var sw = bk.OpenSubKey("SOFTWARE");
+                if (sw == null) continue;
+                foreach (string pub in sw.GetSubKeyNames())
+                {
+                    try
+                    {
+                        if (ProtectedSoftwareKeys.Contains(TextUtil.Norm(pub))) continue;
+                        using var pk = sw.OpenSubKey(pub);
+                        if (pk == null) continue;
+                        foreach (string sub in pk.GetSubKeyNames())
+                        {
+                            try
+                            {
+                                string normSub = TextUtil.Norm(sub);
+                                var words = SplitWords(sub);
+                                var matched = nameTokens.Where(t => normSub == t || words.Contains(t)).ToList();
+                                bool strong = matched.Any(t => !pubTokens.Contains(t));
+                                if (!strong) continue; // aninhado so entra com casamento forte do programa
+                                string disp = dispRoot + pub + "\\" + sub;
+                                if (!seen.Add("reg:" + disp.ToLowerInvariant())) continue;
+                                items.Add(new LeftoverItem
+                                {
+                                    Category = Loc.T(CatRegistry), Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
+                                    Detail = Loc.T("chave do programa"),
+                                    Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = "SOFTWARE\\" + pub + "\\" + sub }
+                                });
+                            }
+                            catch { }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        // --- App Paths (caminho do executavel registrado no Windows) ---
+        var appPathsRoots = new (RegistryHive hive, RegistryView view, string disp)[] {
+            (RegistryHive.LocalMachine, RegistryView.Registry64, @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\"),
+            (RegistryHive.LocalMachine, RegistryView.Registry32, @"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\"),
+            (RegistryHive.CurrentUser, RegistryView.Registry64, @"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\"),
+        };
+        string normLoc2 = TextUtil.Norm(installLoc);
+        foreach (var (hive, view, dispRoot) in appPathsRoots)
+        {
+            try
+            {
+                using var bk = RegistryKey.OpenBaseKey(hive, view);
+                using var ap = bk.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths");
+                if (ap == null) continue;
+                foreach (string sub in ap.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using var k = ap.OpenSubKey(sub);
+                        string data = k?.GetValue("") as string ?? "";
+                        string nd = TextUtil.Norm(data);
+                        bool inLoc = normLoc2.Length > 5 && nd.Contains(normLoc2);
+                        string bareExe = TextUtil.Norm(Path.GetFileNameWithoutExtension(sub));
+                        bool nameMatch = nameTokens.Any(t => bareExe == t || SplitWords(sub).Contains(t));
+                        if (!inLoc && !nameMatch) continue;
+                        string disp = dispRoot + sub;
+                        if (!seen.Add("reg:" + disp.ToLowerInvariant())) continue;
+                        items.Add(new LeftoverItem
+                        {
+                            Category = Loc.T(CatRegistry), Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
+                            Detail = Loc.T("chave do programa") + (data.Length > 0 ? " · " + data : ""),
+                            Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + sub }
+                        });
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
         // --- Run / RunOnce ---
         var runKeys = new (RegistryHive hive, RegistryView view, string sub, string disp)[] {
             (RegistryHive.CurrentUser, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"),
@@ -428,17 +556,27 @@ public static class LeftoverScanner
         }
     }
 
-    // ============ ATALHOS DE INICIALIZACAO ============
+    // ============ ATALHOS (inicializacao, area de trabalho e menu iniciar) ============
     private static void ScanStartup(List<LeftoverItem> items, HashSet<string> seen, List<string> nameTokens, List<string> pubTokens)
     {
-        var dirs = new List<string>();
-        try { var s = Environment.GetFolderPath(Environment.SpecialFolder.Startup); if (!string.IsNullOrWhiteSpace(s)) dirs.Add(s); } catch { }
-        try { var s2 = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup); if (!string.IsNullOrWhiteSpace(s2)) dirs.Add(s2); } catch { }
-        foreach (string d in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
+        var dirs = new List<(string Path, bool Recursive, string Detail)>();
+        void AddDir(Environment.SpecialFolder folder, bool recursive, string detail)
+        {
+            try { var s = Environment.GetFolderPath(folder); if (!string.IsNullOrWhiteSpace(s)) dirs.Add((s, recursive, detail)); } catch { }
+        }
+        AddDir(Environment.SpecialFolder.Startup, false, "atalho de inicialização");
+        AddDir(Environment.SpecialFolder.CommonStartup, false, "atalho de inicialização");
+        AddDir(Environment.SpecialFolder.DesktopDirectory, false, "atalho na Área de Trabalho");
+        AddDir(Environment.SpecialFolder.CommonDesktopDirectory, false, "atalho na Área de Trabalho");
+        AddDir(Environment.SpecialFolder.Programs, true, "atalho no Menu Iniciar");
+        AddDir(Environment.SpecialFolder.CommonPrograms, true, "atalho no Menu Iniciar");
+
+        foreach (var (d, recursive, detail) in dirs.DistinctBy(x => x.Path, StringComparer.OrdinalIgnoreCase))
         {
             if (!Directory.Exists(d)) continue;
+            var option = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
             IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(d, "*.lnk").Concat(Directory.EnumerateFiles(d, "*.url")); } catch { continue; }
+            try { files = Directory.EnumerateFiles(d, "*.lnk", option).Concat(Directory.EnumerateFiles(d, "*.url", option)).ToList(); } catch { continue; }
             foreach (string f in files)
             {
                 try
@@ -455,7 +593,7 @@ public static class LeftoverScanner
                     items.Add(new LeftoverItem
                     {
                         Category = Loc.T(CatStartup), Order = 5, Kind = LeftoverKind.Shortcut, Display = full,
-                        Detail = Loc.T("atalho de inicialização"), SizeBytes = size,
+                        Detail = Loc.T(detail), SizeBytes = size,
                         Warning = strong ? "" : Loc.T("Atalho pode ser de outro programa do mesmo fabricante"),
                         Payload = full
                     });

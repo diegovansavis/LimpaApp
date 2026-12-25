@@ -77,6 +77,9 @@ internal static class LocStrings
         ["Limpar seleção"] = "Clear selection",
         ["Remover selecionados"] = "Remove selected",
         ["Tudo limpo!"] = "All clean!",
+        ["Limpeza concluída, mas sobrou item"] = "Cleanup done, but some items remain",
+        ["{0} foi desinstalado, mas {1} item(ns) não puderam ser removidos:"] = "{0} was uninstalled, but {1} item(s) could not be removed:",
+        ["\n… e mais {0}. Detalhes no log."] = "\n… and {0} more. Details in the log.",
         ["itens removidos"] = "items removed",
         ["espaço liberado"] = "space freed",
         ["não removidos"] = "not removed",
@@ -366,6 +369,10 @@ internal static class LocStrings
         ["tarefa agendada"] = "scheduled task",
         ["Tarefa pode pertencer a outro programa do mesmo fabricante"] = "Task may belong to another program from the same publisher",
         ["atalho de inicialização"] = "startup shortcut",
+        ["atalho na Área de Trabalho"] = "desktop shortcut",
+        ["atalho no Menu Iniciar"] = "Start Menu shortcut",
+        ["na pasta do usuário"] = "in the user folder",
+        ["arquivo na pasta do usuário"] = "file in the user folder",
         ["Atalho pode ser de outro programa do mesmo fabricante"] = "Shortcut may belong to another program from the same publisher",
 
         // Servicos
@@ -525,6 +532,9 @@ internal static class LocStrings
         ["Limpar seleção"] = "Limpiar selección",
         ["Remover selecionados"] = "Eliminar seleccionados",
         ["Tudo limpo!"] = "¡Todo limpio!",
+        ["Limpeza concluída, mas sobrou item"] = "Limpieza terminada, pero quedaron elementos",
+        ["{0} foi desinstalado, mas {1} item(ns) não puderam ser removidos:"] = "{0} se desinstaló, pero {1} elemento(s) no pudieron eliminarse:",
+        ["\n… e mais {0}. Detalhes no log."] = "\n… y {0} más. Detalles en el registro.",
         ["itens removidos"] = "elementos eliminados",
         ["espaço liberado"] = "espacio liberado",
         ["não removidos"] = "no eliminados",
@@ -814,6 +824,10 @@ internal static class LocStrings
         ["tarefa agendada"] = "tarea programada",
         ["Tarefa pode pertencer a outro programa do mesmo fabricante"] = "La tarea puede pertenecer a otro programa del mismo fabricante",
         ["atalho de inicialização"] = "acceso directo de inicio",
+        ["atalho na Área de Trabalho"] = "acceso directo en el Escritorio",
+        ["atalho no Menu Iniciar"] = "acceso directo en el menú Inicio",
+        ["na pasta do usuário"] = "en la carpeta del usuario",
+        ["arquivo na pasta do usuário"] = "archivo en la carpeta del usuario",
         ["Atalho pode ser de outro programa do mesmo fabricante"] = "El acceso directo puede ser de otro programa del mismo fabricante",
 
         // Servicios

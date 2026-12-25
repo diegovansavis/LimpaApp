@@ -622,8 +622,12 @@ public partial class MainWindow : Window
         }
         else
         {
-            DoneTitle.Text = Loc.T("Tudo limpo!");
-            DoneSubtitle.Text = Loc.F("{0} foi desinstalado e as sobras selecionadas foram tratadas.", app.Name);
+            DoneTitle.Text = res.Failed > 0 ? Loc.T("Limpeza concluída, mas sobrou item") : Loc.T("Tudo limpo!");
+            DoneSubtitle.Text = res.Failed > 0
+                ? Loc.F("{0} foi desinstalado, mas {1} item(ns) não puderam ser removidos:", app.Name, res.Failed)
+                  + "\n" + string.Join("\n", res.Errors.Take(5).Select(e => "• " + e))
+                  + (res.Errors.Count > 5 ? Loc.F("\n… e mais {0}. Detalhes no log.", res.Errors.Count - 5) : "")
+                : Loc.F("{0} foi desinstalado e as sobras selecionadas foram tratadas.", app.Name);
             DoneStatsPanel.Visibility = Visibility.Visible;
             DoneRemoved.Text = res.Removed.ToString();
             DoneFreed.Text = Fmt.Bytes(res.FreedBytes);

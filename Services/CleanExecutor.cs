@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using LimpaApp.Models;
@@ -70,8 +71,25 @@ public static class CleanExecutor
         manifest.AppendLine($"Data: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         manifest.AppendLine(new string('-', 70));
 
+        // 1) encerra os processos do programa (e do updater) para liberar
+        //    os arquivos em uso antes de tentar remover qualquer pasta.
+        progress?.Report(Loc.T("Encerrando processos relacionados..."));
+        KillAppProcesses(selected, app, manifest);
+
+        // 2) servicos/tarefas/inicializacao primeiro (podem relancar o
+        //    programa), arquivos depois, chaves de registro por ultimo.
+        static int Priority(LeftoverItem i) => i.Kind switch
+        {
+            LeftoverKind.Service => 0,
+            LeftoverKind.ScheduledTask => 1,
+            LeftoverKind.RegistryValue => 2,
+            LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut => 3,
+            _ => 4
+        };
+        var ordered = selected.OrderBy(Priority).ToList();
+
         int n = 0;
-        foreach (var it in selected)
+        foreach (var it in ordered)
         {
             n++;
             progress?.Report($"[{n}/{selected.Count}] {Shorten(it.Display)}");
@@ -83,7 +101,7 @@ public static class CleanExecutor
                     case LeftoverKind.Folder:
                     case LeftoverKind.File:
                     case LeftoverKind.Shortcut:
-                        (ok, err) = MovePath(it, qdir, manifest);
+                        (ok, err) = MovePath(it, qdir, manifest, selected, app);
                         break;
                     case LeftoverKind.RegistryKey:
                         (ok, err) = DeleteRegistryKey(it, qdir, manifest);
@@ -139,13 +157,170 @@ public static class CleanExecutor
 
     private static string Shorten(string s) => s.Length <= 70 ? s : "…" + s[^69..];
 
-    private static (bool ok, string err) MovePath(LeftoverItem it, string qdir, StringBuilder manifest)
+    // ============ PROCESSOS ============
+    private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "system", "idle", "registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass",
+        "svchost", "dwm", "explorer", "fontdrvhost", "conhost", "audiodg", "spoolsv", "searchindexer",
+        "limpaapp", "msmpeng", "securityhealthservice", "sihost", "taskhostw", "ctfmon", "runtimebroker"
+    };
+
+    /// <summary>
+    /// Encerra processos cujo executavel esta dentro das pastas que serao
+    /// removidas (ou da pasta de instalacao). Sem isso, um updater aberto
+    /// trava a pasta inteira e a limpeza falha.
+    /// </summary>
+    private static int KillAppProcesses(List<LeftoverItem> selected, AppInfo app, StringBuilder manifest)
+    {
+        var dirs = new List<string>();
+        string installLoc = ProgramScanner.CleanPath(app.InstallLocation);
+        if (installLoc.Length > 3) dirs.Add(installLoc.TrimEnd('\\'));
+        foreach (var it in selected)
+            if (it.Kind is LeftoverKind.Folder or LeftoverKind.File && it.Payload is string path && path.Length > 3)
+                dirs.Add(Path.GetFullPath(path).TrimEnd('\\'));
+        dirs = dirs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (dirs.Count == 0) return 0;
+
+        var nameTokens = TextUtil.NameTokens(app.Name);
+        int killed = 0;
+        int selfPid = Environment.ProcessId;
+        foreach (var proc in Process.GetProcesses())
+        {
+            try
+            {
+                if (proc.Id == selfPid) continue;
+                string pname = proc.ProcessName;
+                if (ProtectedProcesses.Contains(pname)) continue;
+                string? exe = null;
+                try { exe = proc.MainModule?.FileName; } catch { }
+                bool hit = false;
+                if (!string.IsNullOrWhiteSpace(exe))
+                {
+                    string fullExe = Path.GetFullPath(exe);
+                    hit = dirs.Any(d => fullExe.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase) ||
+                                        string.Equals(fullExe, d, StringComparison.OrdinalIgnoreCase));
+                }
+                if (!hit && string.IsNullOrWhiteSpace(exe))
+                {
+                    // sem acesso ao caminho (processo elevado): so encerra se o
+                    // nome do processo for o nome do programa, sem chute.
+                    string np = TextUtil.Norm(pname);
+                    hit = nameTokens.Any(t => np == t || np.StartsWith(t + "-") || np.StartsWith(t + "_"));
+                }
+                if (!hit) continue;
+                Logger.Log($"[processo] encerrando {pname} (pid {proc.Id}){(exe != null ? " - " + exe : "")}");
+                manifest.AppendLine($"[processo encerrado] {pname} (pid {proc.Id})");
+                try { proc.Kill(entireProcessTree: true); } catch { try { proc.Kill(); } catch { } }
+                try { proc.WaitForExit(5000); } catch { }
+                killed++;
+            }
+            catch { }
+            finally { try { proc.Dispose(); } catch { } }
+        }
+        if (killed > 0) Thread.Sleep(800); // tempo para o Windows liberar os arquivos
+        return killed;
+    }
+
+    private static void ClearReadOnly(string full)
+    {
+        try
+        {
+            if (File.Exists(full))
+            {
+                var a = File.GetAttributes(full);
+                if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(full, a & ~FileAttributes.ReadOnly);
+                return;
+            }
+            if (!Directory.Exists(full)) return;
+            foreach (string f in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var a = File.GetAttributes(f);
+                    if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly);
+                }
+                catch { }
+            }
+            foreach (string d in Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var a = File.GetAttributes(d);
+                    if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(d, a & ~FileAttributes.ReadOnly);
+                }
+                catch { }
+            }
+            try
+            {
+                var a = File.GetAttributes(full);
+                if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(full, a & ~FileAttributes.ReadOnly);
+            }
+            catch { }
+        }
+        catch { }
+    }
+
+    /// <summary>Apaga a arvore tentando de novo; true se a pasta sumiu.</summary>
+    private static bool DeleteTreeRobust(string full)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            if (!Directory.Exists(full) && !File.Exists(full)) return true;
+            ClearReadOnly(full);
+            try
+            {
+                if (Directory.Exists(full)) Directory.Delete(full, recursive: true);
+                else if (File.Exists(full)) File.Delete(full);
+            }
+            catch { }
+            if (!Directory.Exists(full) && !File.Exists(full)) return true;
+            Thread.Sleep(700);
+        }
+        return !Directory.Exists(full) && !File.Exists(full);
+    }
+
+    /// <summary>
+    /// Move a pasta para a quarentena. Se o Move falhar (outro disco, arquivo
+    /// em uso, destino parcial de uma tentativa anterior), copia o que falta
+    /// e apaga a origem. So devolve sucesso se a origem sumiu de verdade.
+    /// </summary>
+    private static bool MoveDirectoryRobust(string full, string dest, out string err)
+    {
+        err = "";
+        if (!Directory.Exists(dest))
+        {
+            try { Directory.Move(full, dest); }
+            catch (Exception ex) { err = ex.Message; }
+            if (!Directory.Exists(full)) return true;
+        }
+        // copia o que ainda nao esta na quarentena e apaga a origem
+        try
+        {
+            Directory.CreateDirectory(dest);
+            foreach (string d in Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories))
+                Directory.CreateDirectory(Path.Combine(dest, Path.GetRelativePath(full, d)));
+            foreach (string f in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+            {
+                string target = Path.Combine(dest, Path.GetRelativePath(full, f));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(f).Length) continue;
+                ClearReadOnly(target);
+                File.Copy(f, target, overwrite: true);
+            }
+        }
+        catch (Exception ex) { err = ex.Message; }
+        if (DeleteTreeRobust(full)) return true;
+        if (err.Length == 0) err = "arquivos em uso ou sem permissão";
+        return false;
+    }
+
+    private static (bool ok, string err) MovePath(LeftoverItem it, string qdir, StringBuilder manifest, List<LeftoverItem> selected, AppInfo app)
     {
         string? path = it.Payload as string;
         if (string.IsNullOrWhiteSpace(path)) return (false, "caminho invalido");
         string full = Path.GetFullPath(path);
-        if (!Directory.Exists(full) && !File.Exists(full)) return (false, "nao existe mais");
-        // protecao: nunca mover raizes ou pastas críticas
+        if (!Directory.Exists(full) && !File.Exists(full)) return (true, ""); // ja sumiu: objetivo alcancado
+        // protecao: nunca mover raizes ou pastas criticas
         string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
         if (string.Equals(full.TrimEnd('\\'), win, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
@@ -160,17 +335,42 @@ public static class CleanExecutor
         string root = Path.GetPathRoot(full) ?? "C:\\";
         string rest = full[root.Length..].TrimStart('\\');
         string dest = Path.Combine(qdir, "files", root.Replace(":", "").TrimEnd('\\'), rest);
-        try
+        string err = "";
+        for (int attempt = 1; attempt <= 3; attempt++)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            if (Directory.Exists(dest) || File.Exists(dest)) return (false, "ja existe na quarentena");
-            if (Directory.Exists(full)) Directory.Move(full, dest);
-            else File.Move(full, dest);
-            manifest.AppendLine($"       origem: {full}");
-            manifest.AppendLine($"       quarentena: {dest}");
-            return (true, "");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                ClearReadOnly(full);
+                bool ok;
+                if (Directory.Exists(full))
+                {
+                    ok = MoveDirectoryRobust(full, dest, out err);
+                }
+                else
+                {
+                    ClearReadOnly(dest);
+                    File.Move(full, dest, overwrite: true);
+                    ok = !File.Exists(full);
+                    if (!ok) err = "arquivo em uso ou sem permissão";
+                }
+                if (ok)
+                {
+                    manifest.AppendLine($"       origem: {full}");
+                    manifest.AppendLine($"       quarentena: {dest}");
+                    return (true, "");
+                }
+            }
+            catch (Exception ex) { err = ex.Message; }
+            if (attempt < 3)
+            {
+                // algo relancou o programa ou segurou o arquivo: encerra de
+                // novo e tenta outra vez, em vez de desistir na primeira.
+                KillAppProcesses(selected, app, manifest);
+                Thread.Sleep(700);
+            }
         }
-        catch (Exception ex) { return (false, ex.Message); }
+        return (false, err.Length > 0 ? err : "não foi possível remover");
     }
 
     private static (bool ok, string err) DeleteRegistryKey(LeftoverItem it, string qdir, StringBuilder manifest)
@@ -184,6 +384,8 @@ public static class CleanExecutor
         {
             using var bk = RegistryKey.OpenBaseKey(t.Hive, t.View);
             bk.DeleteSubKeyTree(t.SubKeyPath.TrimEnd('\\'), false);
+            using (var check = bk.OpenSubKey(t.SubKeyPath.TrimEnd('\\')))
+                if (check != null) return (false, "chave continua no registro (sem permissão?)");
             manifest.AppendLine($"       chave: {phys}");
             if (File.Exists(file)) manifest.AppendLine($"       backup: {file}");
             return (true, "");
@@ -205,6 +407,7 @@ public static class CleanExecutor
             if (k == null) return (false, "chave nao encontrada");
             string? cur = k.GetValue(t.ValueName) as string;
             k.DeleteValue(t.ValueName, false);
+            if (k.GetValue(t.ValueName) != null) return (false, "valor continua no registro (sem permissão?)");
             manifest.AppendLine($"       valor: {phys} -> {t.ValueName} (dado: {cur})");
             if (File.Exists(file)) manifest.AppendLine($"       backup: {file}");
             return (true, "");
