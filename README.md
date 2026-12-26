@@ -27,6 +27,10 @@ O LimpaApp é um utilitário para Windows que reúne, em duas abas, o que normal
 
 Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"**, o download do próprio SDI quando necessário e a verificação de atualização ao abrir.
 
+## Novidades da 1.1.7
+
+- **Atalhos órfãos removidos** — a varredura de sobras agora cobre o Menu Iniciar do usuário e de todos os usuários, a Área de Trabalho e a Barra de Tarefas, removendo atalhos que apontam para executável que não existe mais (como o Qoder que ficava no Menu Iniciar com ícone em branco após desinstalar).
+
 ## Novidades da 1.1.6
 
 - **Botão Cancelar visível** — na janela "Revisar sobras", o texto do rodapé não fica mais por cima do botão Cancelar.
