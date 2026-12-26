@@ -7,7 +7,7 @@ Remove programas por completo (com quarentena restaurável e revisão de sobras)
 Grátis, em <b>português, inglês e espanhol</b> (detecta o idioma do Windows), para Windows 10 e 11 (64 bits).</p>
 
 <p align="center">
-<a href="../../releases/latest/download/LimpaApp-Setup-1.1.6.exe"><b>⬇ Baixar o instalador</b></a> ·
+<a href="../../releases/latest/download/LimpaApp-Setup-1.1.7.exe"><b>⬇ Baixar o instalador</b></a> ·
 <a href="../../releases/latest">Todas as versões</a>
 </p>
 
@@ -61,7 +61,7 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 
 ## Como usar
 
-1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.6.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
+1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.7.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
 2. No instalador, leia a página de **Informação** (o guia rápido) e siga em frente. Ao final, marque **"Abrir o LimpaApp agora"** se quiser abri-lo na hora.
 3. O LimpaApp abre pedindo administrador (UAC) — clique em **Sim**. Os atalhos do Menu Iniciar e da Área de Trabalho já fazem isso automaticamente.
 4. Use as abas **Programas** e **Drivers** no topo da janela.
@@ -147,7 +147,7 @@ Nada da biblioteca é modificado fora dos casos acima: o LimpaApp não altera o 
 O LimpaApp não tem assinatura digital paga, então o SmartScreen pode avisar na primeira execução. Clique em **Mais informações › Executar assim mesmo**. Você também pode conferir a integridade do instalador baixado:
 
 ```powershell
-Get-FileHash .\LimpaApp-Setup-1.1.6.exe -Algorithm SHA256
+Get-FileHash .\LimpaApp-Setup-1.1.7.exe -Algorithm SHA256
 ```
 
 ## Para desenvolvedores

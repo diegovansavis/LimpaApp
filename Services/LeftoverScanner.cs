@@ -602,4 +602,19 @@ public static class LeftoverScanner
             }
         }
     }
-}
+
+    private static string GetShortcutTarget(string lnkPath)
+    {
+        try
+        {
+            var t = Type.GetTypeFromProgID("WScript.Shell");
+            if (t == null) return "";
+            dynamic shell = Activator.CreateInstance(t);
+            dynamic sc = shell.CreateShortcut(lnkPath);
+            string target = sc.TargetPath as string ?? "";
+            System.Runtime.InteropServices.Marshal.ReleaseComObject(sc);
+            System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
+            return target;
+        }
+        catch { return ""; }
+    }}
