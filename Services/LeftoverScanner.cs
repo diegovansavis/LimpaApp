@@ -79,7 +79,10 @@ public static class LeftoverScanner
     {
         string normLoc = TextUtil.Norm(installLoc);
 
-        void TryAddDir(string dir, bool strong, string extraDetail = "")
+        // So entra pasta cujo nome casa com o NOME do programa (nunca apenas
+        // com o token do fabricante), para nunca apagar pasta de outro
+        // programa do mesmo fabricante.
+        void TryAddDir(string dir, string extraDetail = "")
         {
             try
             {
@@ -92,9 +95,8 @@ public static class LeftoverScanner
                 {
                     Category = Loc.T(CatFiles), Order = 0, Kind = LeftoverKind.Folder,
                     Display = full,
-                    Detail = Loc.T(strong ? "pasta" : "pasta do fabricante") + " · " + (size > 0 ? Fmt.Bytes(size) : Loc.T("tamanho n/d")) + extraDetail,
+                    Detail = Loc.T("pasta") + " · " + (size > 0 ? Fmt.Bytes(size) : Loc.T("tamanho n/d")) + extraDetail,
                     SizeBytes = size,
-                    Warning = strong ? "" : Loc.T("Pode ser compartilhada com outros programas do mesmo fabricante"),
                     Payload = full
                 });
             }
@@ -102,7 +104,7 @@ public static class LeftoverScanner
         }
 
         // 1. pasta de instalacao informada no registro
-        if (installLoc.Length > 3 && Directory.Exists(installLoc)) TryAddDir(installLoc, true, "");
+        if (installLoc.Length > 3 && Directory.Exists(installLoc)) TryAddDir(installLoc);
 
         // 2. varredura em pastas comuns
         // homeStrict: pasta do usuario (C:\Users\<nome>) — onde ficam pastas
@@ -138,24 +140,29 @@ public static class LeftoverScanner
                     string bareDir = normDir.TrimStart('.');
                     var words = SplitWords(nm);
                     List<string> matched;
-                    bool pubMatch;
                     if (homeStrict)
                     {
                         matched = nameTokens.Where(t => bareDir == t || words.Contains(t) ||
                             bareDir.StartsWith(t + "-") || bareDir.StartsWith(t + "_") || bareDir.StartsWith(t + ".")).ToList();
-                        pubMatch = pubTokens.Any(t => bareDir == t || words.Contains(t));
                     }
                     else
                     {
                         matched = nameTokens.Where(t => normDir.Contains(t)).ToList();
-                        pubMatch = pubTokens.Any(t => words.Contains(t));
                     }
+                    // So pasta do PROPRIO programa e apagavel: o nome tem que casar
+                    // com um token que NAO seja do fabricante. Pasta que casaria so
+                    // pelo fabricante (ex.: ".anaconda" de "Anaconda, Inc." ao
+                    // desinstalar o Kilo) pertence a OUTRO programa e nunca entra.
                     bool strongMatch = matched.Any(t => !pubTokens.Contains(t));
-                    if (!strongMatch && matched.Count == 0 && !pubMatch) continue;
+                    if (!strongMatch)
+                    {
+                        Logger.Log($"[leftovers] ignorada (pertence a outro programa do fabricante): {d}");
+                        continue;
+                    }
                     // pasta pai/mao da pasta de instalacao ja adicionada?
                     string full = Path.GetFullPath(d).TrimEnd('\\');
                     if (normLoc.Length > 5 && (normLoc.StartsWith(TextUtil.Norm(full) + "\\") || TextUtil.Norm(full).StartsWith(normLoc + "\\"))) continue;
-                    TryAddDir(full, strongMatch, homeStrict ? " · " + Loc.T("na pasta do usuário") : "");
+                    TryAddDir(full, homeStrict ? " · " + Loc.T("na pasta do usuário") : "");
                 }
                 catch { }
             }
@@ -175,8 +182,9 @@ public static class LeftoverScanner
                     var words = SplitWords(nm);
                     var matched = nameTokens.Where(t => bare == t || words.Contains(t) ||
                         bare.StartsWith(t + "-") || bare.StartsWith(t + "_") || bare.StartsWith(t + ".")).ToList();
-                    if (matched.Count == 0) continue;
+                    // arquivo cujo nome casa so com o fabricante pertence a outro programa
                     bool strong = matched.Any(t => !pubTokens.Contains(t));
+                    if (!strong) continue;
                     string full = Path.GetFullPath(f);
                     if (!seen.Add("path:" + full.ToLowerInvariant())) continue;
                     long size = 0; try { size = new FileInfo(full).Length; } catch { }
@@ -184,7 +192,6 @@ public static class LeftoverScanner
                     {
                         Category = Loc.T(CatFiles), Order = 0, Kind = LeftoverKind.File, Display = full,
                         Detail = Loc.T("arquivo na pasta do usuário") + " · " + Fmt.Bytes(size), SizeBytes = size,
-                        Warning = strong ? "" : Loc.T("Pode ser compartilhada com outros programas do mesmo fabricante"),
                         Payload = full
                     });
                 }
@@ -318,17 +325,15 @@ public static class LeftoverScanner
                         if (ProtectedSoftwareKeys.Contains(normSub)) continue;
                         var words = SplitWords(sub);
                         var matched = nameTokens.Where(t => normSub == t || words.Contains(t)).ToList();
+                        // chave so do fabricante pode ser de outro programa: nao entra
                         bool strong = matched.Any(t => !pubTokens.Contains(t));
-                        bool pubMatch = pubTokens.Any(t => words.Contains(t) || normSub == t);
-                        if (!strong && matched.Count == 0 && !pubMatch) continue;
+                        if (!strong) continue;
                         string disp = dispRoot + sub;
                         if (!seen.Add("reg:" + disp.ToLowerInvariant())) continue;
-                        bool shared = !strong;
                         items.Add(new LeftoverItem
                         {
                             Category = Loc.T(CatRegistry), Order = 2, Kind = LeftoverKind.RegistryKey, Display = disp,
-                            Detail = shared ? Loc.T("chave do fabricante") : Loc.T("chave do programa"),
-                            Warning = shared ? Loc.T("Pode conter configurações de outros programas do mesmo fabricante") : "",
+                            Detail = Loc.T("chave do programa"),
                             Payload = new RegTarget { Hive = hive, View = view, SubKeyPath = "SOFTWARE\\" + sub }
                         });
                     }
@@ -491,19 +496,15 @@ public static class LeftoverScanner
                     bool inLoc = normLoc.Length > 5 && (nImg.StartsWith(normLoc + "\\") || nImg == normLoc);
                     var svcWords = SplitWords(sub);
                     var matched = nameTokens.Where(t => svcWords.Contains(t) || TextUtil.Norm(sub).Contains(t)).ToList();
+                    // servico so do fabricante pode ser de outro programa: nao entra
                     bool strong = inLoc || matched.Any(t => !pubTokens.Contains(t));
-                    var imgFile = "";
-                    try { imgFile = Path.GetFileName(imgExp.Split(' ')[0].Trim('"')); } catch { }
-                    bool pubMatch = pubTokens.Any(t => svcWords.Contains(t) || SplitWords(imgFile).Contains(t));
-                    if (!strong && matched.Count == 0 && !pubMatch) continue;
-                    bool shared = !strong;
+                    if (!strong) continue;
                     string disp = sub + "  —  " + img;
                     if (!seen.Add("svc:" + sub.ToLowerInvariant())) continue;
                     items.Add(new LeftoverItem
                     {
                         Category = Loc.T(CatServices), Order = 3, Kind = LeftoverKind.Service, Display = disp,
-                        Detail = Loc.T("serviço") + (shared ? " " + Loc.T("(fabricante)") : ""),
-                        Warning = shared ? Loc.T("Serviço pode ser compartilhado com outros programas do fabricante") : "",
+                        Detail = Loc.T("serviço"),
                         Payload = sub
                     });
                 }
@@ -538,17 +539,15 @@ public static class LeftoverScanner
                 foreach (Match m in Regex.Matches(txt, @"<(Command|Arguments)>(.*?)</\1>", RegexOptions.Singleline | RegexOptions.IgnoreCase)) cmds += " " + m.Groups[2].Value;
                 string nCmd = TextUtil.Norm(cmds);
                 var tokensIn = nameTokens.Where(t => nCmd.Contains(t)).ToList();
+                // tarefa so do fabricante pode ser de outro programa: nao entra
                 bool strong = inLoc || tokensIn.Any(t => !pubTokens.Contains(t));
-                bool pubMatch = pubTokens.Any(t => SplitWords(nCmd.Replace(".exe", " ")).Contains(t));
-                if (!strong && tokensIn.Count == 0 && !pubMatch) continue;
+                if (!strong) continue;
                 string taskName = "\\" + rel.Replace(Path.DirectorySeparatorChar, '\\');
                 if (!seen.Add("task:" + taskName.ToLowerInvariant())) continue;
-                bool shared = !strong;
                 items.Add(new LeftoverItem
                 {
                     Category = Loc.T(CatTasks), Order = 4, Kind = LeftoverKind.ScheduledTask, Display = taskName,
-                    Detail = Loc.T("tarefa agendada") + (shared ? " " + Loc.T("(fabricante)") : ""),
-                    Warning = shared ? Loc.T("Tarefa pode pertencer a outro programa do mesmo fabricante") : "",
+                    Detail = Loc.T("tarefa agendada"),
                     Payload = taskName
                 });
             }
@@ -584,9 +583,9 @@ public static class LeftoverScanner
                     string nm = Path.GetFileNameWithoutExtension(f);
                     string norm = TextUtil.Norm(nm);
                     var matched = nameTokens.Where(t => norm.Contains(t)).ToList();
+                    // atalho so do fabricante pode ser de outro programa: nao entra
                     bool strong = matched.Any(t => !pubTokens.Contains(t));
-                    bool pubMatch = pubTokens.Any(t => SplitWords(nm).Contains(t));
-                    if (!strong && matched.Count == 0 && !pubMatch) continue;
+                    if (!strong) continue;
                     string full = Path.GetFullPath(f);
                     if (!seen.Add("path:" + full.ToLowerInvariant())) continue;
                     long size = 0; try { size = new FileInfo(full).Length; } catch { }
@@ -594,7 +593,6 @@ public static class LeftoverScanner
                     {
                         Category = Loc.T(CatStartup), Order = 5, Kind = LeftoverKind.Shortcut, Display = full,
                         Detail = Loc.T(detail), SizeBytes = size,
-                        Warning = strong ? "" : Loc.T("Atalho pode ser de outro programa do mesmo fabricante"),
                         Payload = full
                     });
                 }
