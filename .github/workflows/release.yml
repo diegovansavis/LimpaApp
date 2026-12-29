@@ -1,9 +1,5 @@
 name: Publicar release
 
-# Ao subir uma versao nova (mudar <Version> no LimpaApp.csproj e dar push na main),
-# este fluxo compila o programa, gera o instalador Inno Setup e cria a release
-# v<versao> com o asset LimpaApp-Setup-<versao>.exe, que e o que o update
-# automatico do LimpaApp procura. Se a release da versao ja existir, nao faz nada.
 on:
   push:
     branches: [main]
@@ -63,10 +59,27 @@ jobs:
             -o Installer/publish
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish falhou ($LASTEXITCODE)" }
 
-      - name: Gerar instalador (Inno Setup)
+      - name: Gerar manifest.json
         if: steps.check.outputs.exists == 'false'
         shell: pwsh
         run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $baseUrl = "https://github.com/diegovansavis/LimpaApp/releases/download/v$ver"
+          $p = "Installer\publish\LimpaApp.exe"
+          $sz = (Get-Item $p).Length
+          $hash = (Get-FileHash $p -Algorithm SHA256).Hash.ToLower()
+          $manifest = [ordered]@{
+            version = $ver
+            exe = 'LimpaApp.exe'
+            files = @([ordered]@{ name = 'LimpaApp.exe'; size = $sz; sha256 = $hash; url = "$baseUrl/LimpaApp.exe" })
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content 'Installer\publish\manifest.json' -Encoding UTF8
+
+      - name: Gerar instalador pequeno (Inno Setup)
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
           $iscc = @(
             'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
             'C:\Program Files\Inno Setup 6\ISCC.exe'
@@ -75,11 +88,11 @@ jobs:
             choco install innosetup -y --no-progress
             $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           }
-          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" Installer\LimpaApp.iss
+          & $iscc "/DMyAppVersion=$ver" Installer\LimpaApp.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC falhou ($LASTEXITCODE)" }
-          $setup = "Installer\Output\LimpaApp-Setup-${{ steps.ver.outputs.version }}.exe"
+          $setup = "Installer\Output\LimpaApp-Setup-$ver.exe"
           if (-not (Test-Path $setup)) { throw "Instalador nao gerado: $setup" }
-          Write-Host "Instalador gerado: $setup"
+          Copy-Item $setup "Installer\Output\LimpaApp-Setup.exe" -Force
 
       - name: Criar release no GitHub
         if: steps.check.outputs.exists == 'false'
@@ -92,6 +105,10 @@ jobs:
           if (-not (Test-Path $notes)) {
             "LimpaApp $ver" | Set-Content $notes -Encoding UTF8
           }
-          gh release create "v$ver" "Installer\Output\LimpaApp-Setup-$ver.exe" `
+          gh release create "v$ver" `
+            "Installer\Output\LimpaApp-Setup.exe" `
+            "Installer\Output\LimpaApp-Setup-$ver.exe" `
+            "Installer\publish\LimpaApp.exe" `
+            "Installer\publish\manifest.json" `
             --title "LimpaApp $ver" --notes-file $notes
           if ($LASTEXITCODE -ne 0) { throw "gh release create falhou ($LASTEXITCODE)" }

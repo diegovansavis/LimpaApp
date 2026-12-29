@@ -9,7 +9,9 @@ using Microsoft.Win32;
 
 namespace LimpaApp.Services;
 
-public sealed record UpdateInfo(Version Version, string Tag, string AssetName, string DownloadUrl, long Size, string? Sha256);
+public sealed record ManifestFile(string Name, long Size, string Sha256, string Url);
+
+public sealed record UpdateInfo(Version Version, string Tag, string AssetName, IReadOnlyList<ManifestFile> Files, long TotalSize);
 
 public static class UpdateService
 {
@@ -79,24 +81,45 @@ public static class UpdateService
             if (!IsNewer(ver, currentOverride ?? CurrentVersion)) return null;
             if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
 
-            string wantName = $"LimpaApp-Setup-{ver.Major}.{ver.Minor}.{ver.Build}.exe";
-            JsonElement? best = null;
+            string? manifestUrl = null;
             foreach (var a in assets.EnumerateArray())
             {
                 string name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                if (!name.StartsWith("LimpaApp-Setup-", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.Equals(name, wantName, StringComparison.OrdinalIgnoreCase)) { best = a; break; }
-                best ??= a;
+                if (string.Equals(name, "manifest.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    manifestUrl = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                    break;
+                }
             }
-            if (best == null) return null;
-            var asset = best.Value;
-            string url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
-            string name2 = asset.TryGetProperty("name", out var n2) ? n2.GetString() ?? "" : "";
-            if (url.Length == 0 || name2.Length == 0) return null;
-            long size = asset.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0;
-            string? digest = asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null;
-            string? sha = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest["sha256:".Length..] : null;
-            return new UpdateInfo(ver, tag, name2, url, size, sha);
+            if (string.IsNullOrWhiteSpace(manifestUrl)) return null;
+
+            string mJson = await http.GetStringAsync(manifestUrl, ct);
+            using var mDoc = JsonDocument.Parse(mJson);
+            var mRoot = mDoc.RootElement;
+            string exeName = mRoot.TryGetProperty("exe", out var ex) && ex.ValueKind == JsonValueKind.String
+                ? ex.GetString() ?? "LimpaApp.exe"
+                : "LimpaApp.exe";
+            if (!mRoot.TryGetProperty("files", out var filesEl) || filesEl.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var list = new List<ManifestFile>();
+            long totalSize = 0;
+            foreach (var f in filesEl.EnumerateArray())
+            {
+                string name = f.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                long size = f.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0;
+                string sha = f.TryGetProperty("sha256", out var sh) ? sh.GetString() ?? "" : "";
+                string url = f.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "";
+                if (name.Length == 0 || size <= 0 || sha.Length != 64 || url.Length == 0) continue;
+                list.Add(new ManifestFile(name, size, sha, url));
+                totalSize += size;
+            }
+            if (list.Count == 0) return null;
+            return new UpdateInfo(ver, tag, exeName, list, totalSize);
+        }
+        catch (HttpRequestException)
+        {
+            return null;
         }
         catch (Exception ex)
         {
@@ -105,46 +128,69 @@ public static class UpdateService
         }
     }
 
+    private static async Task<bool> LocalFileMatchesAsync(string path, ManifestFile mf, CancellationToken ct)
+    {
+        try
+        {
+            var fi = new FileInfo(path);
+            if (!fi.Exists || fi.Length != mf.Size) return false;
+            await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+            string actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct));
+            return string.Equals(actual, mf.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
     public static async Task<string> DownloadAsync(UpdateInfo info, IProgress<(long Done, long Total)>? progress = null, CancellationToken ct = default)
     {
-        string dir = Path.Combine(Path.GetTempPath(), "LimpaAppUpdate");
-        Directory.CreateDirectory(dir);
-        foreach (var old in Directory.GetFiles(dir)) { try { File.Delete(old); } catch { } }
-        string dest = Path.Combine(dir, info.AssetName);
+        string appDir = Path.GetDirectoryName(ResolveInstalledExe()) ?? AppContext.BaseDirectory;
+        var toDownload = new List<ManifestFile>();
+        long bytesToDownload = 0;
+        foreach (var f in info.Files)
+        {
+            string local = Path.Combine(appDir, f.Name);
+            if (await LocalFileMatchesAsync(local, f, ct)) continue;
+            toDownload.Add(f);
+            bytesToDownload += f.Size;
+        }
+
+        string stagingDir = Path.Combine(Path.GetTempPath(), "LimpaAppUpdate", "staging");
+        if (Directory.Exists(stagingDir)) { try { Directory.Delete(stagingDir, true); } catch { } }
+        Directory.CreateDirectory(stagingDir);
 
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("LimpaApp-Updater");
-        using (var resp = await http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
-        {
-            resp.EnsureSuccessStatusCode();
-            long total = resp.Content.Headers.ContentLength ?? info.Size;
-            await using var src = await resp.Content.ReadAsStreamAsync(ct);
-            await using var dst = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
-            byte[] buf = new byte[65536];
-            long done = 0;
-            int read;
-            while ((read = await src.ReadAsync(buf, ct)) > 0)
-            {
-                await dst.WriteAsync(buf.AsMemory(0, read), ct);
-                done += read;
-                progress?.Report((done, total > 0 ? total : done));
-            }
-            if (info.Size > 0 && done != info.Size)
-                throw new IOException($"tamanho recebido {done} diferente do esperado {info.Size}");
-        }
 
-        if (!string.IsNullOrWhiteSpace(info.Sha256))
+        long doneAll = 0;
+        byte[] buf = new byte[65536];
+        foreach (var f in toDownload)
         {
+            string dest = Path.Combine(stagingDir, f.Name);
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            using (var resp = await http.GetAsync(f.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                resp.EnsureSuccessStatusCode();
+                await using var src = await resp.Content.ReadAsStreamAsync(ct);
+                await using var dst = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
+                int read;
+                while ((read = await src.ReadAsync(buf, ct)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, read), ct);
+                    doneAll += read;
+                    progress?.Report((doneAll, bytesToDownload > 0 ? bytesToDownload : doneAll));
+                }
+            }
+            var fi = new FileInfo(dest);
             string actual;
             await using (var fs = new FileStream(dest, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true))
                 actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct));
-            if (!string.Equals(actual, info.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (fi.Length != f.Size || !string.Equals(actual, f.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(dest); } catch { }
-                throw new InvalidDataException("SHA256 da atualizacao nao confere");
+                try { Directory.Delete(stagingDir, true); } catch { }
+                throw new InvalidDataException($"SHA256 de {f.Name} nao confere");
             }
         }
-        return dest;
+        return stagingDir;
     }
 
     public static string ResolveInstalledExe()
@@ -163,30 +209,34 @@ public static class UpdateService
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LimpaApp", "LimpaApp.exe");
     }
 
-    public static string LaunchUpdater(string setupPath)
+    public static string LaunchUpdater(string stagingDir)
     {
-        string dir = Path.GetDirectoryName(setupPath) ?? Path.GetTempPath();
-        string batch = Path.Combine(dir, "apply-update.cmd");
         string relaunch = ResolveInstalledExe();
+        string appDir = Path.GetDirectoryName(relaunch) ?? AppContext.BaseDirectory;
+        string workDir = Path.GetDirectoryName(stagingDir) ?? Path.GetTempPath();
+        string batch = Path.Combine(workDir, "apply-update.cmd");
         string content =
             "@echo off\r\n" +
             "ping -n 3 127.0.0.1 >nul\r\n" +
-            "start \"\" /wait \"%LIMPAAPP_SETUP%\" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS\r\n" +
+            "xcopy /Y /I /E \"%LIMPAAPP_STAGE%\\*\" \"%LIMPAAPP_APP%\\\" >nul\r\n" +
+            "rmdir /S /Q \"%LIMPAAPP_STAGE%\" >nul 2>&1\r\n" +
             "start \"\" \"%LIMPAAPP_RELAUNCH%\"\r\n" +
-            "del /f /q \"%LIMPAAPP_SETUP%\" >nul 2>&1\r\n" +
             "del /f /q \"%~f0\" >nul 2>&1\r\n";
         File.WriteAllText(batch, content, Encoding.ASCII);
         var psi = new ProcessStartInfo
         {
             FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
             Arguments = $"/c \"\"{batch}\"\"",
-            WorkingDirectory = dir,
+            WorkingDirectory = dirOrDefault(workDir),
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        psi.Environment["LIMPAAPP_SETUP"] = setupPath;
+        psi.Environment["LIMPAAPP_STAGE"] = stagingDir;
+        psi.Environment["LIMPAAPP_APP"] = appDir;
         psi.Environment["LIMPAAPP_RELAUNCH"] = relaunch;
-        var p = Process.Start(psi) ?? throw new InvalidOperationException("nao foi possivel iniciar o atualizador");
+        _ = Process.Start(psi) ?? throw new InvalidOperationException("nao foi possivel iniciar o atualizador");
         return batch;
+
+        static string dirOrDefault(string d) => string.IsNullOrEmpty(d) ? Path.GetTempPath() : d;
     }
 }

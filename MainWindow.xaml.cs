@@ -60,6 +60,9 @@ public partial class MainWindow : Window
         {
             _ = InitAsync();
             _ = CheckForUpdatesAsync();
+            var updTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+            updTimer.Tick += (_, _) => { if (!_busy && !_updating) _ = CheckForUpdatesAsync(); };
+            updTimer.Start();
         };
         _ = Task.Run(DriverService.CleanTempLeftovers);
     }
