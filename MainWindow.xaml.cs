@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -40,6 +41,12 @@ public partial class MainWindow : Window
     private string _drvDlFolder = "";
     private bool _drvDlHiddenInTray;
     private bool _trayHintShown;
+    private UpdateInfo? _pendingUpdate;
+    private bool _checkingUpdate;
+    private bool _updatePromptVisible;
+    private string? _updateError;
+    private string? _updateBalloonFor;
+    private DateTime _lastUpdateCheck = DateTime.MinValue;
     private System.Windows.Forms.NotifyIcon? _tray;
     private System.Windows.Forms.ContextMenuStrip? _trayMenu;
 
@@ -60,9 +67,28 @@ public partial class MainWindow : Window
         {
             _ = InitAsync();
             _ = CheckForUpdatesAsync();
-            var updTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
-            updTimer.Tick += (_, _) => { if (!_busy && !_updating) _ = CheckForUpdatesAsync(); };
+            // Manifesto pequeno: conferir a cada 30 segundos é leve e a
+            // atualização aparece quase na hora, mesmo já aberto.
+            var updTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            updTimer.Tick += (_, _) =>
+            {
+                if (_updating) return;
+                if (_pendingUpdate != null && !_busy && !_drvDlHiddenInTray && !_updatePromptVisible)
+                    ShowUpdatePrompt();
+                else
+                    _ = CheckForUpdatesAsync();
+            };
             updTimer.Start();
+        };
+        Activated += (_, _) =>
+        {
+            if (DateTime.UtcNow - _lastUpdateCheck > TimeSpan.FromSeconds(10))
+                _ = CheckForUpdatesAsync();
+        };
+        NetworkChange.NetworkAvailabilityChanged += (_, e) =>
+        {
+            if (e.IsAvailable)
+                Dispatcher.BeginInvoke(new Action(() => _ = CheckForUpdatesAsync()));
         };
         _ = Task.Run(DriverService.CleanTempLeftovers);
     }
@@ -75,51 +101,133 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (BusyCard.Visibility == Visibility.Visible && !_updating) { e.Cancel = true; return; }
+        // Sem botão Depois: com atualização esperando ou instalando, a
+        // janela não fecha por cima dela.
+        if (_updating || _updatePromptVisible) { e.Cancel = true; return; }
+        if (BusyCard.Visibility == Visibility.Visible) { e.Cancel = true; return; }
         base.OnClosing(e);
     }
 
     private async Task CheckForUpdatesAsync()
     {
+        if (_checkingUpdate || _updating) return;
+        _checkingUpdate = true;
+        _lastUpdateCheck = DateTime.UtcNow;
         try
         {
             var upd = await UpdateService.CheckAsync();
-            if (upd == null || _busy) return;
-            string ver = $"{upd.Version.Major}.{upd.Version.Minor}.{upd.Version.Build}";
-            if (UpdateService.WasTriedRecently(ver))
+            if (upd == null) return;
+            bool isNew = _pendingUpdate == null
+                || UpdateService.VersionText(_pendingUpdate.Version) != UpdateService.VersionText(upd.Version);
+            _pendingUpdate = upd;
+            if (isNew) _updateError = null;
+            if (_drvDlHiddenInTray)
             {
-                Logger.Log($"atualizacao: {upd.Tag} ja foi tentada nas ultimas 24h, ignorando");
+                // Na bandeja, o aviso é pela bandeja; clicar abre a tela
+                // de atualizar. Não interrompe o download de drivers.
+                string ver = UpdateService.VersionText(upd.Version);
+                if (_tray != null && _updateBalloonFor != ver)
+                {
+                    _updateBalloonFor = ver;
+                    try
+                    {
+                        _tray.ShowBalloonTip(8000,
+                            Loc.T("Atualização disponível"),
+                            Loc.F("LimpaApp {0} chegou. Clique aqui para atualizar.", ver),
+                            System.Windows.Forms.ToolTipIcon.Info);
+                    }
+                    catch { }
+                }
                 return;
             }
-            Logger.Log($"atualizacao: {UpdateService.CurrentVersionText} -> {upd.Tag} ({upd.AssetName})");
-            _updating = true;
-            _busy = true;
-            ShowOverlay(BusyCard);
-            BusyTitle.Text = Loc.T("Atualizando o LimpaApp");
-            BusyNote.Text = Loc.T("O LimpaApp reinicia sozinho após a atualização. Não feche o programa.");
-            SetBusyStatus(Loc.T("Verificando atualização..."));
-            StartElapsed();
+            if (!_busy && !_updatePromptVisible) ShowUpdatePrompt();
+        }
+        catch (Exception ex)
+        {
+            Logger.Log("atualizacao: " + ex.Message);
+        }
+        finally
+        {
+            _checkingUpdate = false;
+        }
+    }
+
+    private void ShowUpdatePrompt()
+    {
+        if (_pendingUpdate == null || _updating) return;
+        var upd = _pendingUpdate;
+        string ver = UpdateService.VersionText(upd.Version);
+        UpdateTitle.Text = Loc.T("Atualização disponível");
+        UpdateVersionText.Text = Loc.F(
+            "Versão {0} → {1} · baixa só os arquivos novos ou alterados (até {2}), confere tamanho e SHA-256, instala e reabre sozinho.",
+            UpdateService.CurrentVersionText, ver, Fmt.Bytes(upd.TotalSize));
+        var notes = upd.Notes.Count > 0
+            ? upd.Notes
+            : new List<string>
+            {
+                Loc.T("Correções e melhorias desta versão."),
+                Loc.T("Atualização reconhecida sozinha, sem botão Depois.")
+            };
+        UpdateNotesText.Text = string.Join("\n", notes.Select((note, i) =>
+            $"{i + 1}. {StripNotePrefix(note)}"));
+        string? error = _updateError;
+        if (error == null && UpdateService.LastApplyFailed(ver))
+            error = Loc.T("A tentativa anterior não conseguiu copiar os arquivos. Toque em Tentar de novo.");
+        UpdateErrorText.Text = error ?? "";
+        UpdateErrorText.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+        BtnUpdateNow.Content = Loc.T(error == null ? "Atualizar agora" : "Tentar de novo");
+        UpdateNoteText.Text = Loc.T("O LimpaApp fecha, instala e reabre sozinho já atualizado.");
+        _busy = true;
+        _updatePromptVisible = true;
+        ShowOverlay(UpdateCard);
+        BtnUpdateNow.Focus();
+    }
+
+    private static string StripNotePrefix(string note)
+    {
+        string t = note.Trim();
+        if (t.StartsWith("- ") || t.StartsWith("* ")) t = t[2..].Trim();
+        int i = 0;
+        while (i < t.Length && char.IsDigit(t[i])) i++;
+        if (i > 0 && i + 1 < t.Length && (t[i] == '.' || t[i] == ')') && t[i + 1] == ' ')
+            t = t[(i + 2)..].Trim();
+        return t;
+    }
+
+    private async void BtnUpdateNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pendingUpdate == null || _updating) return;
+        var upd = _pendingUpdate;
+        string ver = UpdateService.VersionText(upd.Version);
+        _updating = true;
+        _busy = true;
+        _updatePromptVisible = false;
+        _updateError = null;
+        ShowOverlay(BusyCard);
+        BusyTitle.Text = Loc.T("Atualizando o LimpaApp");
+        BusyNote.Text = Loc.T("O LimpaApp reinicia sozinho após a atualização. Não feche o programa.");
+        SetBusyStatus(Loc.T("Verificando atualização..."));
+        StartElapsed();
+        try
+        {
             var prog = new Progress<(long Done, long Total)>(p =>
-                SetBusyStatus(Loc.F("Baixando a atualização {0}… {1} de {2}", ver, Fmt.Bytes(p.Done), Fmt.Bytes(p.Total))));
-            string setup = await UpdateService.DownloadAsync(upd, prog);
+                SetBusyStatus(p.Total > 0
+                    ? Loc.F("Baixando a atualização {0}… {1} de {2}", ver, Fmt.Bytes(p.Done), Fmt.Bytes(p.Total))
+                    : Loc.F("Baixando a atualização {0}…", ver)));
+            string staging = await UpdateService.DownloadAsync(upd, prog);
             SetBusyStatus(Loc.T("Instalando a atualização e reiniciando..."));
-            UpdateService.MarkTried(ver);
-            Logger.Log("atualizacao: instalador baixado " + setup);
             await Task.Delay(400);
-            UpdateService.LaunchUpdater(setup);
-            Logger.Log("atualizacao: atualizador iniciado, encerrando");
+            UpdateService.LaunchUpdater(staging, ver);
             await Task.Delay(500);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
             Logger.Log("atualizacao: " + ex.Message);
-            if (_updating)
-            {
-                _updating = false;
-                StopElapsed();
-                CloseOverlay();
-            }
+            _updating = false;
+            _updateError = Loc.F("Não foi possível atualizar: {0}", ex.Message);
+            StopElapsed();
+            ShowUpdatePrompt();
         }
     }
 
@@ -316,6 +424,7 @@ public partial class MainWindow : Window
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
         if (_drvDlActive) { MinimizeToTray(); return; }
+        if (_updating || _updatePromptVisible) return;
         if (BusyCard.Visibility == Visibility.Visible) return;
         Close();
     }
@@ -371,6 +480,8 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Activate();
         try { Topmost = true; Topmost = false; } catch { }
+        if (_pendingUpdate != null && !_busy && !_updating) ShowUpdatePrompt();
+        else _ = CheckForUpdatesAsync();
     }
 
     private void DisposeTray()
@@ -387,6 +498,7 @@ public partial class MainWindow : Window
     private void ShowOverlay(FrameworkElement? card)
     {
         BusyCard.Visibility = Visibility.Collapsed;
+        UpdateCard.Visibility = Visibility.Collapsed;
         ReviewCard.Visibility = Visibility.Collapsed;
         DoneCard.Visibility = Visibility.Collapsed;
         TempCard.Visibility = Visibility.Collapsed;
@@ -404,8 +516,17 @@ public partial class MainWindow : Window
 
     private void CloseOverlay()
     {
-        ShowOverlay(null);
         _busy = false;
+        _updatePromptVisible = false;
+        // Terminou o que estava ocupando: a atualização que chegou
+        // esperando aparece agora, sem precisar fechar e abrir.
+        if (_pendingUpdate != null && !_updating && !_drvDlHiddenInTray)
+        {
+            ShowUpdatePrompt();
+            UpdateDrvSelection();
+            return;
+        }
+        ShowOverlay(null);
         UpdateDrvSelection();
     }
 
