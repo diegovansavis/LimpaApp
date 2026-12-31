@@ -461,6 +461,25 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Atualizacao disponivel: sem botao Depois -->
+                <Border x:Name="UpdateCard" Style="{StaticResource Card}" Width="560" Padding="34,32" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
+                    <StackPanel>
+                        <Border Width="68" Height="68" CornerRadius="34" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="UpdateTitle" Text="Atualização disponível" FontSize="21" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0"/>
+                        <TextBlock x:Name="UpdateVersionText" Foreground="{StaticResource Text2}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <Border Background="#10151D" CornerRadius="12" Padding="16,12" Margin="0,18,0,0">
+                            <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="UpdateNotesText" Foreground="{StaticResource Text}" FontSize="13" TextWrapping="Wrap" LineHeight="20"/>
+                            </ScrollViewer>
+                        </Border>
+                        <TextBlock x:Name="UpdateErrorText" Foreground="{StaticResource Warn}" FontSize="12.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
+                        <Button x:Name="BtnUpdateNow" Style="{StaticResource PrimaryButton}" Content="Atualizar agora" MinWidth="240" Padding="22,14" FontSize="15" HorizontalAlignment="Center" Margin="0,22,0,0" Click="BtnUpdateNow_Click"/>
+                        <TextBlock x:Name="UpdateNoteText" Foreground="{StaticResource Text3}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Revisao de sobras -->
                 <Border x:Name="ReviewCard" Style="{StaticResource Card}" Width="820" Height="660" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Background="#161C26">
                     <Grid>
