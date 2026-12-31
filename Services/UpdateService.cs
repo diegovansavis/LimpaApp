@@ -172,6 +172,27 @@ public static class UpdateService
                     }
                 }
 
+                if (notes.Count == 0)
+                {
+                    // Notas numeradas da própria etiqueta da release, pelo
+                    // link direto. Se falhar, a atualização não trava:
+                    // a tela mostra as notas gerais.
+                    try
+                    {
+                        string notesUrl =
+                            "https://raw.githubusercontent.com/diegovansavis/LimpaApp/v"
+                            + VersionText(ver) + "/Installer/release-notes.md";
+                        string notesText = await http.GetStringAsync(notesUrl, ct);
+                        foreach (string line in notesText.Split('\n'))
+                        {
+                            string note = line.Trim();
+                            if (note.Length > 0) notes.Add(note);
+                        }
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                    catch { }
+                }
+
                 _lastCheckError = null;
                 return new UpdateInfo(ver, "v" + VersionText(ver), exeName, list, totalSize, notes);
             }
