@@ -27,13 +27,17 @@ O LimpaApp é um utilitário para Windows que reúne, em duas abas, o que normal
 
 Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da internet"**, **"Baixar biblioteca completa…"**, o download do próprio SDI quando necessário e a verificação de atualização ao abrir.
 
+## Novidades da 1.2.2
+
+- **Dados do programa encontrados de verdade** — a desinstalação profunda agora encontra os dados em `LocalAppData`, `Roaming`, `LocalLow` e `ProgramData` mesmo quando o fabricante tem o mesmo nome do programa (ex.: `VelozBrowser`), para sessão e abas não voltarem ao reinstalar. Dentro da pasta de um fabricante, só entra a subpasta do programa desinstalado (ex.: `Google\Chrome`), e Downloads, Documentos e a quarentena do LimpaApp nunca são apagados.
+
 ## Novidades da 1.1.8
 
-- **Nunca apaga pasta de outro programa** — a limpeza agora só remove arquivos e pastas cujo nome casa com o **nome do programa**. Pastas que casariam apenas com o **fabricante** (ex.: `.anaconda`, do Anaconda, ao desinstalar o Kilo, também da "Anaconda, Inc.") pertencem a outro programa e **nunca** entram na lista de remoção. A mesma proteção vale para chaves de registro, serviços, tarefas agendadas e atalhos.
+- **Nunca apaga pasta de outro programa** — a limpeza só remove arquivos e pastas cujo nome casa com o nome do programa. Pastas que casariam apenas com o fabricante (ex.: `.anaconda`, do Anaconda, ao desinstalar o Kilo, também da "Anaconda, Inc.") pertencem a outro programa e nunca entram na lista de remoção. A mesma proteção vale para chaves de registro, serviços, tarefas agendadas e atalhos.
 
 ## Novidades da 1.1.7
 
-- **Atalhos órfãos removidos** — a varredura de sobras agora cobre o Menu Iniciar do usuário e de todos os usuários, a Área de Trabalho e a Barra de Tarefas, removendo atalhos que apontam para executável que não existe mais (como o Qoder que ficava no Menu Iniciar com ícone em branco após desinstalar).
+- **Atalhos do programa removidos** — a varredura de sobras cobre o Menu Iniciar do usuário e de todos os usuários, a Área de Trabalho e a Barra de Tarefas, removendo os atalhos do programa desinstalado após a sua confirmação na tela de revisão.
 
 ## Novidades da 1.1.6
 
@@ -96,7 +100,7 @@ Lista todos os programas instalados com nome, fabricante, versão, tamanho e dat
 1. Cria um **ponto de restauração** do Windows (pode demorar um pouco).
 2. Encerra os **processos** relacionados ao programa.
 3. Executa o **desinstalador oficial** em modo silencioso.
-4. Procura **sobras**: pastas, chaves de registro, serviços, tarefas agendadas, entradas de inicialização e arquivos temporários.
+4. Procura **sobras**: pastas de instalação e de dados (`LocalAppData`, `Roaming`, `LocalLow`, `ProgramData`), chaves de registro, serviços, tarefas agendadas, entradas de inicialização, atalhos e arquivos temporários.
 5. Abre a tela **Revisar sobras**: você marca o que remover. Nada é apagado sem a sua confirmação; há atalhos "Selecionar tudo" e "Limpar seleção".
 6. Os arquivos e pastas selecionados vão para a **quarentena** e as chaves de registro, serviços e tarefas são **exportados antes de serem excluídos**.
 

@@ -576,21 +576,17 @@ public partial class MainWindow : Window
                     try
                     {
                         Logger.StartSession("limpeza-profunda");
-                        Logger.Log($"app: {app.Name} | {app.Publisher} | {app.Version} | {app.KeyPathDisplay}");
-                        Logger.Log("criando ponto de restauracao do sistema (pode demorar)...");
                         var (ex, outp) = ShellUtil.Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'LimpaApp' -RestorePointType 'MODIFY_SETTINGS'\"", 90000);
-                        Logger.Log($"ponto de restauracao exit={ex} {outp}");
+                        if (ex != 0) Logger.Log($"ponto de restauracao falhou exit={ex} {outp}");
                     }
                     catch (Exception ex) { Logger.Log("ponto de restauracao: " + ex.Message); }
                 });
 
                 SetBusyStatus(Loc.T("Encerrando processos relacionados..."));
-                int killed = await Task.Run(() => UninstallService.KillRelatedProcesses(app));
-                Logger.Log($"processos encerrados: {killed}");
+                await Task.Run(() => UninstallService.KillRelatedProcesses(app));
 
                 SetBusyStatus(Loc.T("Executando o desinstalador do programa (modo silencioso)..."));
-                int exit = await UninstallService.RunUninstallerAsync(app, silent: true, s => Logger.Log("desinstalador: " + s));
-                Logger.Log($"desinstalador (silencioso) finalizou com codigo {exit}");
+                await UninstallService.RunUninstallerAsync(app, silent: true, s => Logger.Log("desinstalador: " + s));
                 await Task.Delay(1500);
 
                 SetBusyStatus(Loc.T("Procurando sobras (arquivos, registro, serviços, tarefas e temporários)..."));
@@ -604,8 +600,7 @@ public partial class MainWindow : Window
             else
             {
                 SetBusyStatus(Loc.T("Aguardando o desinstalador do programa..."));
-                int exit = await UninstallService.RunUninstallerAsync(app, silent: false, s => Logger.Log("desinstalador: " + s));
-                Logger.Log($"desinstalador finalizou com codigo {exit}");
+                await UninstallService.RunUninstallerAsync(app, silent: false, s => Logger.Log("desinstalador: " + s));
                 await Task.Delay(600);
                 await ReloadListAsync();
                 StopElapsed();
@@ -669,7 +664,6 @@ public partial class MainWindow : Window
 
     private void BtnReviewCancel_Click(object sender, RoutedEventArgs e)
     {
-        Logger.Log("limpeza de sobras cancelada pelo usuario");
         UnhookReview();
         _currentApp = null;
         CloseOverlay();

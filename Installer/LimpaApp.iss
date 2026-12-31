@@ -1,6 +1,6 @@
 ﻿#define MyAppName "LimpaApp"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.1"
+  #define MyAppVersion "1.2.2"
 #endif
 #define MyAppPublisher "LimpaApp"
 #define MyAppExeName "LimpaApp.exe"

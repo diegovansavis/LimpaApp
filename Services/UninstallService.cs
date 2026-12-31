@@ -53,7 +53,6 @@ public static class UninstallService
             Logger.Log($"[{app.Name}] sem comando de desinstalacao");
             return -3;
         }
-        Logger.Log($"[{app.Name}] executando: \"{plan.Exe}\" {plan.Args}");
         try
         {
             var psi = new ProcessStartInfo
@@ -72,10 +71,9 @@ public static class UninstallService
             catch (OperationCanceledException)
             {
                 try { p.Kill(true); } catch { }
-                Logger.Log($"[{app.Name}] desinstalador interrompido pelo usuario");
                 return -4;
             }
-            Logger.Log($"[{app.Name}] desinstalador finalizou exit={p.ExitCode}");
+            if (p.ExitCode != 0) Logger.Log($"[{app.Name}] desinstalador finalizou com codigo {p.ExitCode}");
             return p.ExitCode;
         }
         catch (Exception ex)
@@ -97,6 +95,8 @@ public static class UninstallService
     {
         int killed = 0;
         var nameTokens = TextUtil.NameTokens(app.Name);
+        var pubTokens = TextUtil.PublisherTokens(app.Publisher);
+        string compactName = new string(TextUtil.Norm(app.Name).Where(char.IsLetterOrDigit).ToArray());
         string loc = ProgramScanner.CleanPath(app.InstallLocation).ToLowerInvariant();
         foreach (var p in Process.GetProcesses())
         {
@@ -111,11 +111,15 @@ public static class UninstallService
                 else
                 {
                     string pn = TextUtil.Norm(pname);
-                    foreach (var t in nameTokens)
-                        if (t.Length >= 4 && pn.Contains(t)) { related = true; break; }
+                    string compactProc = new string(pn.Where(char.IsLetterOrDigit).ToArray());
+                    if (compactProc == compactName) related = true;
+                    else
+                        foreach (var t in nameTokens)
+                            // Token so do fabricante nao encerra processo
+                            // de outro programa do mesmo fabricante.
+                            if (t.Length >= 4 && !pubTokens.Contains(t) && pn.Contains(t)) { related = true; break; }
                 }
                 if (!related) continue;
-                Logger.Log($"encerrando processo relacionado: {pname} (pid {p.Id}) {path}");
                 try { p.Kill(true); killed++; } catch { }
             }
             catch { }

@@ -63,7 +63,6 @@ public static class CleanExecutor
         }
         res.QuarantineDir = qdir;
         Logger.StartSession("limpeza");
-        Logger.Log($"=== Limpeza profunda: {app.Name} | {selected.Count} itens | quarentena: {qdir} ===");
 
         var manifest = new StringBuilder();
         manifest.AppendLine("LimpaApp - registro de limpeza (para restaurar, mova os itens de 'files' de volta ao caminho original e importe os .reg de 'reg')");
@@ -123,7 +122,6 @@ public static class CleanExecutor
             {
                 res.Removed++;
                 res.FreedBytes += Math.Max(0, it.SizeBytes);
-                Logger.Log($"[OK] {it.Kind}: {it.Display}");
                 manifest.AppendLine($"[OK]   {it.Kind,-14} {it.Display}");
             }
             else
@@ -151,7 +149,7 @@ public static class CleanExecutor
         }
         catch { }
 
-        Logger.Log($"=== Limpeza concluida: removidos={res.Removed} falhas={res.Failed} liberado={Fmt.Bytes(res.FreedBytes)} ===");
+        if (res.Failed > 0) Logger.Log($"limpeza com falhas: {res.Failed} de {res.Total} itens nao removidos");
         return res;
     }
 
@@ -208,7 +206,6 @@ public static class CleanExecutor
                     hit = nameTokens.Any(t => np == t || np.StartsWith(t + "-") || np.StartsWith(t + "_"));
                 }
                 if (!hit) continue;
-                Logger.Log($"[processo] encerrando {pname} (pid {proc.Id}){(exe != null ? " - " + exe : "")}");
                 manifest.AppendLine($"[processo encerrado] {pname} (pid {proc.Id})");
                 try { proc.Kill(entireProcessTree: true); } catch { try { proc.Kill(); } catch { } }
                 try { proc.WaitForExit(5000); } catch { }
@@ -320,16 +317,9 @@ public static class CleanExecutor
         if (string.IsNullOrWhiteSpace(path)) return (false, "caminho invalido");
         string full = Path.GetFullPath(path);
         if (!Directory.Exists(full) && !File.Exists(full)) return (true, ""); // ja sumiu: objetivo alcancado
-        // protecao: nunca mover raizes ou pastas criticas
-        string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
-        if (string.Equals(full.TrimEnd('\\'), win, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(full.TrimEnd('\\'), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
-            full.Length <= 3)
+        // protecao: nunca mover quarentena do LimpaApp, Downloads,
+        // Documentos, pastas pessoais, raizes ou pastas criticas do Windows
+        if (!LeftoverScanner.IsSafeToMove(full, it.Kind))
             return (false, "caminho protegido");
 
         string root = Path.GetPathRoot(full) ?? "C:\\";
@@ -373,9 +363,34 @@ public static class CleanExecutor
         return (false, err.Length > 0 ? err : "não foi possível remover");
     }
 
+    private static bool IsProtectedRegistryTarget(RegTarget t)
+    {
+        string sub = t.SubKeyPath.Trim('\\');
+        if (sub.Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase)) return true;
+        if (sub.StartsWith("SOFTWARE\\LimpaApp", StringComparison.OrdinalIgnoreCase)) return true;
+        if (sub.Equals("SOFTWARE\\Microsoft", StringComparison.OrdinalIgnoreCase)) return true;
+        if (sub.StartsWith("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall", StringComparison.OrdinalIgnoreCase)) return false;
+        if (sub.StartsWith("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", StringComparison.OrdinalIgnoreCase)) return false;
+        if (sub.StartsWith("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", StringComparison.OrdinalIgnoreCase)) return false;
+        if (sub.StartsWith("SOFTWARE\\Microsoft\\", StringComparison.OrdinalIgnoreCase))
+        {
+            // SOFTWARE\Microsoft\<Programa> pode sair; as chaves do
+            // proprio Windows dentro dela, nunca.
+            string first = sub["SOFTWARE\\Microsoft\\".Length..].Split('\\')[0];
+            return first.Equals("Windows", StringComparison.OrdinalIgnoreCase) ||
+                   first.Equals("Windows NT", StringComparison.OrdinalIgnoreCase) ||
+                   first.Equals("Policies", StringComparison.OrdinalIgnoreCase) ||
+                   first.Equals("Cryptography", StringComparison.OrdinalIgnoreCase) ||
+                   first.Equals("SystemCertificates", StringComparison.OrdinalIgnoreCase);
+        }
+        if (sub.StartsWith("SYSTEM\\", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     private static (bool ok, string err) DeleteRegistryKey(LeftoverItem it, string qdir, StringBuilder manifest)
     {
         if (it.Payload is not RegTarget t) return (false, "target invalido");
+        if (IsProtectedRegistryTarget(t)) return (false, "chave protegida");
         string phys = PhysicalRegPath(t);
         string file = Path.Combine(qdir, "reg", $"key_{Guid.NewGuid():N}.reg".Replace("-", ""));
         var (ex, outp) = ShellUtil.Run(ShellUtil.SystemExe("reg.exe"), $"export \"{phys}\" \"{file}\" /y", 30000);
@@ -396,6 +411,7 @@ public static class CleanExecutor
     private static (bool ok, string err) DeleteRegistryValue(LeftoverItem it, string qdir, StringBuilder manifest)
     {
         if (it.Payload is not RegTarget t || string.IsNullOrEmpty(t.ValueName)) return (false, "target invalido");
+        if (IsProtectedRegistryTarget(t)) return (false, "chave protegida");
         string phys = PhysicalRegPath(t);
         string file = Path.Combine(qdir, "reg", $"value_{Guid.NewGuid():N}.reg".Replace("-", ""));
         var (ex, outp) = ShellUtil.Run(ShellUtil.SystemExe("reg.exe"), $"export \"{phys}\" \"{file}\" /y", 30000);
@@ -418,7 +434,7 @@ public static class CleanExecutor
     private static (bool ok, string err) DeleteService(LeftoverItem it, string qdir, StringBuilder manifest)
     {
         string? name = it.Payload as string;
-        if (string.IsNullOrWhiteSpace(name)) return (false, "servico invalido");
+        if (string.IsNullOrWhiteSpace(name) || name.Equals("LimpaApp", StringComparison.OrdinalIgnoreCase)) return (false, "servico invalido");
         // backup do registro do servico
         string file = Path.Combine(qdir, "reg", $"service_{name}.reg");
         ShellUtil.Run(ShellUtil.SystemExe("reg.exe"), $"export \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\{name}\" \"{file}\" /y", 30000);
