@@ -52,7 +52,7 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 
 ## Novidades da 1.1.0
 
-- **Atualização automática** — ao abrir, o LimpaApp verifica no GitHub se existe uma versão mais nova; se existir, baixa o instalador, instala em silêncio e reabre sozinho já atualizado (precisa de internet).
+- **Atualização automática** — ao abrir, já aberto, ao voltar para a janela, ao sair da bandeja e ao reconectar, o LimpaApp reconhece sozinho a versão mais nova pelo manifesto direto da release (sem a API do GitHub), mostra as notas numeradas e, ao clicar em **Atualizar agora** (sem botão Depois; na bandeja, o aviso é pela bandeja), baixa só os arquivos novos ou alterados, confere tamanho e SHA-256, instala e reabre sozinho já atualizado (precisa de internet).
 - **Três idiomas automáticos** — o programa e o instalador reconhecem o idioma do Windows: português (Brasil), inglês ou espanhol; outros idiomas usam o inglês. Guias rápidos traduzidos no instalador e no Menu Iniciar.
 
 ## Recursos da 1.0.0
@@ -69,11 +69,11 @@ Nada é enviado para a internet, exceto nos recursos de download: **"Baixar da i
 
 ## Como usar
 
-1. Baixe e execute o **instalador** (`LimpaApp-Setup-1.1.8.exe`). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
+1. Baixe e execute o **instalador pequeno** (`LimpaApp-Setup.exe`, que baixa a versão mais nova do GitHub conferindo tamanho e SHA-256). Ele pede permissão de administrador para instalar em `C:\Program Files\LimpaApp`.
 2. No instalador, leia a página de **Informação** (o guia rápido) e siga em frente. Ao final, marque **"Abrir o LimpaApp agora"** se quiser abri-lo na hora.
 3. O LimpaApp abre pedindo administrador (UAC) — clique em **Sim**. Os atalhos do Menu Iniciar e da Área de Trabalho já fazem isso automaticamente.
 4. Use as abas **Programas** e **Drivers** no topo da janela.
-5. **Atualização automática**: sempre que o LimpaApp abre, ele verifica no GitHub se há versão mais nova e, se houver, baixa, instala e reabre sozinho já atualizado — não precisa reinstalar manualmente.
+5. **Atualização automática**: o LimpaApp reconhece sozinho a versão mais nova ao abrir e já aberto, mostra as notas numeradas e, ao clicar em **Atualizar agora**, baixa só o que mudou, instala e reabre sozinho já atualizado — não precisa reinstalar manualmente.
 
 O guia rápido também fica instalado em `C:\Program Files\LimpaApp\doc\TUTORIAL.txt` e no Menu Iniciar em **LimpaApp › Tutorial do LimpaApp**.
 
@@ -209,11 +209,10 @@ O script lê a versão de `<Version>` no `LimpaApp.csproj`, publica o aplicativo
 
 O aplicativo instalado se atualiza sozinho ao abrir, com base na **Release mais recente** do GitHub (`diegovansavis/LimpaApp`):
 
-1. Aumente a versão em `LimpaApp/LimpaApp.csproj` (ex.: `1.1.0` → `1.2.0`).
-2. Rode `build-installer.ps1` — gera `LimpaApp-Setup-1.2.0.exe`.
-3. Crie uma Release no GitHub com a tag `v1.2.0` (mais nova que a anterior) e anexe `LimpaApp-Setup-1.2.0.exe` como asset (não pode ser draft nem pré-release).
+1. Aumente a versão um passo só em `LimpaApp.csproj` e escreva as notas numeradas em `Installer/release-notes.md`.
+2. Envie para a `main`: o GitHub Actions compila, gera `manifest.json` (versão, notas, tamanho e SHA-256 de cada arquivo), o instalador pequeno e a Release `v<versão>`.
 
-Ao abrir, o LimpaApp compara a própria versão com a tag da última Release; se houver uma mais nova, baixa o asset `LimpaApp-Setup-*.exe` (conferindo o SHA256 informado pelo GitHub), instala em silêncio e reabre já atualizado.
+O LimpaApp instalado confere o manifesto pelo link direto `releases/latest/download/manifest.json` (sem a API do GitHub), compara com a própria versão e, havendo uma mais nova, mostra as notas numeradas; ao clicar em **Atualizar agora**, baixa só os arquivos novos ou alterados conferindo tamanho e SHA-256, instala e reabre sozinho.
 
 ## Grátis e completo
 
