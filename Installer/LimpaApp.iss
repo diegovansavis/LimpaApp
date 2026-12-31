@@ -1,6 +1,6 @@
 ﻿#define MyAppName "LimpaApp"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.0"
+  #define MyAppVersion "1.2.1"
 #endif
 #define MyAppPublisher "LimpaApp"
 #define MyAppExeName "LimpaApp.exe"
@@ -79,6 +79,9 @@ Name: "{autoprograms}\{cm:TutorialName}"; Filename: "{app}\doc\TUTORIAL.txt"; Co
 Name: "{autoprograms}\{cm:UninstallName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+[InstallDelete]
+Type: filesandordirs; Name: "{commonappdata}\LimpaApp\logs"
+
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
 
@@ -92,37 +95,61 @@ var
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  ScriptPath, PsCmd: String;
+  ScriptPath, ErrorPath, PsCmd: String;
   ResultCode: Integer;
+  ErrorLines: TArrayOfString;
 begin
   Result := '';
   StagingDir := ExpandConstant('{tmp}\la_stage');
   ForceDirectories(StagingDir);
   ScriptPath := ExpandConstant('{tmp}\la_fetch.ps1');
+  ErrorPath := ExpandConstant('{tmp}\la_error.txt');
 
+  { Link direto do manifesto da versao mais nova, sem a API do GitHub:
+    a API tem limite por IP e ja escondeu atualizacao com limite estourado.
+    Baixa so os arquivos do manifesto, confere tamanho e SHA-256, tenta
+    de novo e devolve a causa verdadeira se falhar. }
   SaveStringToFile(ScriptPath,
     '$ErrorActionPreference = "Stop"' + #13#10 +
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12' + #13#10 +
-    '$hdr = @{ "User-Agent" = "LimpaApp-Installer"; "Accept" = "application/vnd.github+json" }' + #13#10 +
-    '$rel = Invoke-RestMethod -Uri "https://api.github.com/repos/diegovansavis/LimpaApp/releases/latest" -Headers $hdr -TimeoutSec 15' + #13#10 +
-    '$mAsset = $rel.assets | Where-Object { $_.name -eq "manifest.json" } | Select-Object -First 1' + #13#10 +
-    'if (-not $mAsset) { throw "manifest_missing" }' + #13#10 +
-    '$manifest = Invoke-RestMethod -Uri $mAsset.browser_download_url -Headers $hdr -TimeoutSec 15' + #13#10 +
+    '$hdr = @{ "User-Agent" = "LimpaApp-Installer"; "Cache-Control" = "no-cache" }' + #13#10 +
     '$stage = "' + StagingDir + '"' + #13#10 +
-    'foreach ($f in $manifest.files) {' + #13#10 +
-    '  $dst = Join-Path $stage $f.name' + #13#10 +
-    '  New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null' + #13#10 +
-    '  Invoke-WebRequest -Uri $f.url -OutFile $dst -UseBasicParsing -TimeoutSec 120' + #13#10 +
-    '  $sz = (Get-Item $dst).Length' + #13#10 +
-    '  $hash = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLower()' + #13#10 +
-    '  if ($sz -ne [int64]$f.size -or $hash -ne $f.sha256.ToLower()) { throw "integrity_fail" }' + #13#10 +
+    '$errFile = "' + ErrorPath + '"' + #13#10 +
+    'try {' + #13#10 +
+    '  $manifest = $null' + #13#10 +
+    '  for ($i = 1; $i -le 3 -and -not $manifest; $i++) {' + #13#10 +
+    '    try { $manifest = Invoke-RestMethod -Uri "https://github.com/diegovansavis/LimpaApp/releases/latest/download/manifest.json" -Headers $hdr -TimeoutSec 20 }' + #13#10 +
+    '    catch { if ($i -eq 3) { throw }; Start-Sleep -Seconds $i }' + #13#10 +
+    '  }' + #13#10 +
+    '  if (-not $manifest.files) { throw "manifesto sem arquivos" }' + #13#10 +
+    '  foreach ($f in $manifest.files) {' + #13#10 +
+    '    if ($f.name -match "(^|[/\\])\.\.([/\\]|$)" -or [IO.Path]::IsPathRooted($f.name)) { throw "nome de arquivo invalido no manifesto" }' + #13#10 +
+    '    $dst = Join-Path $stage $f.name' + #13#10 +
+    '    New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null' + #13#10 +
+    '    $ok = $false' + #13#10 +
+    '    for ($i = 1; $i -le 3 -and -not $ok; $i++) {' + #13#10 +
+    '      try {' + #13#10 +
+    '        Invoke-WebRequest -Uri $f.url -OutFile $dst -UseBasicParsing -Headers $hdr -TimeoutSec 600' + #13#10 +
+    '        $sz = (Get-Item $dst).Length' + #13#10 +
+    '        $hash = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLower()' + #13#10 +
+    '        if ($sz -ne [int64]$f.size -or $hash -ne $f.sha256.ToLower()) { throw "tamanho ou SHA-256 nao confere: " + $f.name }' + #13#10 +
+    '        $ok = $true' + #13#10 +
+    '      } catch { if ($i -eq 3) { throw }; Start-Sleep -Seconds $i }' + #13#10 +
+    '    }' + #13#10 +
+    '  }' + #13#10 +
+    '} catch {' + #13#10 +
+    '  Set-Content -Path $errFile -Value $_.Exception.Message -Encoding UTF8' + #13#10 +
+    '  exit 1' + #13#10 +
     '}' + #13#10,
     False);
 
   PsCmd := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ScriptPath + '"';
   if not Exec('powershell.exe', PsCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
   begin
-    Result := 'Sem internet ou não foi possível baixar os arquivos do GitHub agora. Conecte-se à internet e tente de novo.';
+    Result := 'Não foi possível baixar os arquivos do LimpaApp agora.';
+    if LoadStringsFromFile(ErrorPath, ErrorLines) and (GetArrayLength(ErrorLines) > 0) then
+      Result := Result + ' Causa: ' + ErrorLines[0];
+    Result := Result + ' Confira a internet e tente de novo.';
   end;
 end;
 
@@ -139,8 +166,13 @@ begin
   else if CurStep = ssPostInstall then
   begin
     ForceDirectories(ExpandConstant('{app}'));
-    PsCopy := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Copy-Item -Path ''' + StagingDir + '\*'' -Destination ''' + ExpandConstant('{app}') + ''' -Recurse -Force; Remove-Item -Path ''' + StagingDir + ''' -Recurse -Force -ErrorAction SilentlyContinue"';
-    Exec('powershell.exe', PsCopy, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    PsCopy := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$ErrorActionPreference = ''Stop''; Copy-Item -Path ''' + StagingDir + '\*'' -Destination ''' + ExpandConstant('{app}') + ''' -Recurse -Force; Remove-Item -Path ''' + StagingDir + ''' -Recurse -Force -ErrorAction SilentlyContinue"';
+    if not Exec('powershell.exe', PsCopy, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0)
+      or not FileExists(ExpandConstant('{app}\{#MyAppExeName}')) then
+    begin
+      MsgBox('A cópia dos arquivos do LimpaApp não foi concluída. Feche o LimpaApp, se estiver aberto, e execute o instalador de novo.', mbError, MB_OK);
+      Exit;
+    end;
     if WizardSilent() then
     begin
       Exec(ExpandConstant('{app}\{#MyAppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
