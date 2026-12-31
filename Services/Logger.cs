@@ -11,6 +11,7 @@ public static class Logger
 
     private static readonly object Sync = new();
     private static string? _currentFile;
+    private static string? _lastMessage;
 
     public static string? CurrentFile => _currentFile;
 
@@ -20,8 +21,7 @@ public static class Logger
         {
             Directory.CreateDirectory(LogDir);
             _currentFile = Path.Combine(LogDir, $"limpaapp-{DateTime.Now:yyyyMMdd-HHmmss}-{tag}.log");
-            var v = typeof(Logger).Assembly.GetName().Version ?? new Version(0, 0, 0);
-            Log($"===== LimpaApp {v.Major}.{v.Minor}.{Math.Max(v.Build, 0)} | sessao '{tag}' | usuario={Environment.UserName} | admin={IsAdmin()} =====");
+            // Log só de erros: abrir o programa não escreve nada.
         }
         catch { }
     }
@@ -40,14 +40,23 @@ public static class Logger
     {
         try
         {
-            string line = $"{DateTime.Now:HH:mm:ss.fff} {msg}";
             lock (Sync)
             {
+                if (string.Equals(_lastMessage, msg, StringComparison.Ordinal)) return;
+                _lastMessage = msg;
+                string line = $"{DateTime.Now:HH:mm:ss.fff} {msg}";
                 if (_currentFile == null)
                 {
                     Directory.CreateDirectory(LogDir);
                     _currentFile = Path.Combine(LogDir, $"limpaapp-{DateTime.Now:yyyyMMdd-HHmmss}.log");
                 }
+                try
+                {
+                    var info = new FileInfo(_currentFile);
+                    if (info.Exists && info.Length > 1024 * 1024)
+                        File.WriteAllText(_currentFile, "", new UTF8Encoding(false));
+                }
+                catch { }
                 File.AppendAllText(_currentFile, line + "\r\n", new UTF8Encoding(false));
             }
         }
